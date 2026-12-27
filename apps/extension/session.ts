@@ -9,6 +9,7 @@ export type Grant = {
 export type SessionView = {
   mode: "manual" | "available" | "running" | "paused";
   until: number;
+  notice?: string;
   events: { at: number; label: string }[];
 };
 
@@ -20,7 +21,7 @@ export function session(
   let grant: Grant | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const events: SessionView["events"] = [];
-  function publish(label: string) {
+  function publish(label: string, notice?: string) {
     clearTimeout(timer);
     events.unshift({ at: Date.now(), label });
     events.length = Math.min(events.length, 8);
@@ -37,19 +38,23 @@ export function session(
           ? "available"
           : "manual",
       until,
+      notice,
       events: [...events],
     });
   }
-  function stop(label: string) {
+  function stop(label: string, notice?: string) {
     grant = undefined;
     offer = undefined;
     invalidate();
-    publish(label);
+    publish(label, notice);
   }
   function expire() {
     const now = Date.now();
     if (grant && now >= Math.min(grant.until, grant.idle))
-      stop("Background access expired");
+      stop(
+        "Background access expired",
+        "Background access expired. Share another snapshot to enable it again.",
+      );
     else if (offer && now >= offer.until) {
       offer = undefined;
       publish("Setup code expired");

@@ -1,4 +1,5 @@
 import { browser } from "wxt/browser";
+import type { SessionView } from "../session";
 import { panelControl } from "./panel";
 import "./style.css";
 
@@ -36,6 +37,20 @@ document.body.insertAdjacentHTML(
 <button id="share" hidden>Share once</button>
 <button id="deny" class="secondary">Deny</button>
 </aside>
+<div id="session" class="mb-3 text-sm">
+<div class="flex items-center justify-between"><strong id="mode">Manual review</strong><button id="stop" class="w-auto! bg-red-50! text-red-800! py-2! px-3!">Stop &amp; disconnect</button></div>
+<p role="status" id="sessionNotice" hidden class="my-2 rounded-lg bg-amber-50 p-2 text-amber-950"></p>
+<p id="expires" class="text-xs text-slate-600"></p>
+<div id="setup" hidden class="mt-2">
+<label for="code">First 8 characters of the snapshot ID returned to your agent</label>
+<input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono">
+<p class="text-xs text-slate-700">Allow local token holders to read this page, including new text, and scroll without review for up to 30 minutes. Expires after 10 minutes idle.</p>
+<button id="enable" class="secondary">Allow background reading</button>
+</div>
+<button id="pause" class="secondary" hidden>Pause</button>
+<button id="resume" class="secondary" hidden>Resume</button>
+<details class="mt-2"><summary class="cursor-pointer">Recent activity</summary><ol id="events" class="max-h-32 overflow-auto text-xs"></ol></details>
+</div>
 <button id="view">View boxed tab</button>
 <button id="release" class="secondary">Release tab</button>
 </section>
@@ -64,6 +79,7 @@ function render(id?: number) {
   box = id;
   const selected = id !== undefined;
   get("main").hidden = false;
+  get("#drawing").classList.toggle("hidden", selected);
   form.hidden = selected;
   get("section").hidden = !selected;
   get("h1").textContent = selected ? "One tab selected" : "Boxed Mode";
@@ -161,7 +177,7 @@ function renderRequest(id: unknown) {
     : "Preview text locally";
   get("#share").textContent = command ? "Approve once" : "Share once";
   get("aside").hidden = !active;
-  get("#drawing").classList.toggle("hidden", active);
+  get("#drawing").classList.toggle("hidden", active || box !== undefined);
   preview.textContent = "";
   preview.hidden = true;
   get("#share").hidden = true;
@@ -193,4 +209,55 @@ browser.storage.session.onChanged.addListener((changes) => {
 });
 run(async () =>
   renderRequest((await browser.storage.session.get("readId")).readId),
+);
+
+const code = get<HTMLInputElement>("#code");
+const modes = {
+  manual: "Manual review",
+  available: "Optional access",
+  running: "Reading enabled",
+  paused: "Paused",
+};
+function renderSession(view?: SessionView) {
+  if (!view) return;
+  get("#mode").textContent = modes[view.mode];
+  const notice = get("#sessionNotice");
+  notice.hidden = !view.notice;
+  notice.textContent = view.notice ?? "";
+
+  if (view.mode !== "available") code.value = "";
+  get("#setup").hidden = view.mode !== "available";
+  get("#pause").hidden = view.mode !== "running";
+  get("#resume").hidden = view.mode !== "paused";
+  const until = view.mode === "available" ? "Code expires" : "Access expires";
+  get("#expires").textContent = view.until
+    ? `${until} at ${new Date(view.until).toLocaleTimeString()}`
+    : "";
+  get("#events").replaceChildren(
+    ...view.events.map((event) => {
+      const line = document.createElement("li");
+      line.className = "my-2";
+      line.textContent = `${new Date(event.at).toLocaleTimeString()} · ${event.label}`;
+      return line;
+    }),
+  );
+}
+for (const action of ["enable", "pause", "resume", "stop"]) {
+  get(`#${action}`).onclick = () =>
+    run(async () => {
+      const result = await browser.runtime.sendMessage({
+        action,
+        id: box,
+        code: action === "enable" ? code.value : undefined,
+      });
+      if (result.error) throw new Error(result.error);
+    });
+}
+browser.storage.session.onChanged.addListener((changes) => {
+  if (changes.session) renderSession(changes.session.newValue as SessionView);
+});
+run(async () =>
+  renderSession(
+    (await browser.storage.session.get("session")).session as SessionView,
+  ),
 );

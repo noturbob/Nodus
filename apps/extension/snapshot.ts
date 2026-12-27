@@ -122,7 +122,10 @@ export function approvals() {
           });
           if (req !== current || grant !== activity.current || !alive()) return;
           if (!frame?.result) {
-            activity.stop("Page unavailable or sensitive. Review manually.");
+            activity.stop(
+              "Read blocked",
+              "Background access ended. Check the page for login, verification or payment fields before sharing again.",
+            );
             return;
           }
           if (!command) shared = { id, tab: box };
@@ -132,7 +135,10 @@ export function approvals() {
           finish(command ? "done" : frame.result);
         } catch {
           if (req === current)
-            activity.stop("Access interrupted. Review manually.");
+            activity.stop(
+              "Access interrupted",
+              "Open the boxed tab and click Nodus to review access again.",
+            );
         }
         return;
       }
