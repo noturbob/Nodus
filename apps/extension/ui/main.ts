@@ -8,7 +8,7 @@ document.body.insertAdjacentHTML(
 <header class="flex items-center gap-2">
 <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3448cd" stroke-width="4"><path d="M5 27V10a5 5 0 0 1 10 0v12a5 5 0 0 0 10 0V5"/></svg>
 <strong class="text-xl tracking-tight">Nodus</strong>
-<span class="ml-auto text-xs text-slate-600">No agent connected</span>
+<span class="ml-auto text-xs text-slate-600">Read-only MCP</span>
 </header>
 <main hidden>
 <svg class="my-3 w-full" viewBox="0 0 312 110" aria-hidden="true">
@@ -33,7 +33,7 @@ document.body.insertAdjacentHTML(
 </section>
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
-<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
+<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p class="mb-2">Connect to share tab selection status with local MCP clients.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
 <button hidden class="secondary" id="panel">Open side panel</button></footer>`,
 );
 

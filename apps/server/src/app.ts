@@ -1,11 +1,13 @@
 import websocket from "@fastify/websocket";
 import { PROTOCOL_VERSION, relayProtocol } from "@nodus/protocol";
 import Fastify from "fastify";
+import { registerMcp } from "./mcp.ts";
 import { Relay } from "./relay.ts";
 
 export function createApp() {
   const app = Fastify();
   const relay = new Relay();
+  registerMcp(app, relay);
   app.get("/health", async () => ({
     status: "ok",
     protocolVersion: PROTOCOL_VERSION,
