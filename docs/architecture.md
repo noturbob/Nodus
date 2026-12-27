@@ -1,46 +1,48 @@
-# Nodus architecture
+# How Nodus works
 
-Batch 0 contains an offline popup and a loopback health endpoint. Both import the protocol version from the shared TypeScript package.
+The default deployment runs on the same computer as the browser. The agent requests each step through MCP. The extension decides whether to run it, request review or hand control back.
 
-## Planned command flow
+```mermaid
+flowchart LR
+    A[Codex or Claude Code] <-->|MCP over stdio| B[Local Nodus relay]
+    B <-->|Loopback WebSocket| C[Extension worker]
+    D[Popup or sidebar] <-->|Consent and status| C
+    C <-->|Top frame| E[Selected tab]
+```
 
-An MCP or REST client authenticates to the hosted gateway. The gateway routes a validated command over an outbound extension WebSocket. The extension checks the local grant before sending a command to the bound document.
+The diagram shows [remembered setup](setup.md#remember-a-local-coding-agent). Temporary pairing and standalone diagnostics use HTTP MCP. [Hosted mode](hosted.md) is a separate deployment with a remote trust boundary.
 
 ## Boxed Mode
 
-Offer **Open new boxed tab** by default and **Box this tab** for existing work. Bind one agent to one tab. Resolve the tab locally and never follow changes to the active tab. Request approval for new origins and consequential actions. Browser profile storage remains shared.
+The extension stores one tab ID locally. Switching tabs never retargets a request. A user can box an existing page or create a background Google tab. Selection, agent authentication, browser host permissions and permission to share content are separate checks.
 
-Keep ordinary DOM interactions in the background. If a page freezes, report the interruption. On CAPTCHA or login, suspend agent reads and writes, notify the user and wait for explicit resume. Revalidate the document and refresh element references before continuing. End the grant on tab closure or revocation. Never replay an uncertain submission.
+A box shares the browser profile. Site scripts can redirect, react to user input or open other windows. Nodus does not transfer control to those windows. The worker invalidates old snapshot references on navigation and stops on release or tab closure.
 
-## Delivery order
-
-Build the connection UI, authenticated relay and MCP adapter first. Add tab isolation before enabling actions. Follow with background execution, human handoff, public OAuth onboarding, REST credentials and release testing.
-
-## Batch 02 local transport
+## Local transport
 
 The extension worker owns a single opt-in WebSocket. Fastify checks for a Chromium, Firefox or Safari extension origin and the shared versioned subprotocol before upgrading. These checks do not authenticate a device. Keep the listener on loopback and require authenticated pairing before introducing remote commands.
 
 After the server sends `ready`, the worker sends `ping` every 20 seconds and expects `pong` within eight seconds. The server expires silent sockets after 60 seconds. Unrecognized frames end the connection. Reconnect delays double from one second up to 30 seconds. A one-minute Chrome alarm wakes a suspended worker to recover an enabled session. The popup and side panel share status through session storage.
 
-## Batch 03 read-only MCP
+## HTTP MCP status
 
 Each POST to `/mcp` uses a stateless Streamable HTTP transport. The local server checks the loopback Host and rejects requests carrying Origin. These restrictions do not authenticate clients.
 
-Concurrent status calls share one pending probe. A single extension answers a request ID with `idle` or `boxed` from session storage. Correlate responses to the same socket and ID, expire after three seconds and discard late replies. A disconnect or second connection ends the probe. Agent requests never provide a tab ID or executable action.
+Concurrent status calls share one pending probe. A single extension answers a request ID with `idle` or `boxed` from session storage. Correlate responses to the same socket and ID, expire after three seconds and discard late replies. A disconnect or second connection ends the probe. The agent cannot specify a tab ID or submit arbitrary JavaScript.
 
-## Batch 04 reviewed snapshots
+## Reviewed snapshots
 
 The HTTP server exposes `browser_snapshot` only for a matching configured bearer token. The tool accepts no tab IDs or selectors. One pending read binds a random request ID to one WebSocket for at most 45 seconds. A second connection, client cancellation or disconnect ends the read.
 
 Only the extension's own UI can trigger a preview. The background context checks the selected foreground tab and injects a bundled top-frame extractor. It holds the first preview in memory and sends only that text after approval. Session storage carries the request ID, never the preview. A release, tab close, detected navigation or relay loss cancels the pending request. This is a manual approval flow. Authenticated device pairing is still required before autonomous access.
 
-## Batch 05 approved actions
+## Approved actions
 
-The bearer token and the server's NODUS_ALLOW_ACTIONS opt-in control MCP discovery. The extension independently validates the command and requires a foreground review followed by an explicit approval. Its loopback connection still assumes a trusted machine. There is no unattended action mode.
+Standalone HTTP actions require a bearer token and `NODUS_ALLOW_ACTIONS=1`. Local CLI integrations use `--actions`. The extension validates each command independently. Manual mode requires foreground review followed by explicit approval.
 
 A shared snapshot grants one attempt against its bound tab. The isolated top frame holds element references and rechecks the page URL, base URL, node identity, eligibility, markup and label at execution. Releasing the box, detected navigation, connection loss or a new request invalidates the grant. An action result reports dispatch, never a guarantee that the site completed the operation. Interrupted requests must not be replayed automatically.
 
-## Batch 06 background reading
+## Background reading
 
 An explicit local opt-in after a manually shared snapshot binds an in-memory grant to the tab, the isolated document marker, the exact URL and the current connection. The snapshot ID prefix is a confirmation step, not proof of agent identity. All holders of the local bearer token share this authority.
 
@@ -48,21 +50,21 @@ Background access supports snapshots, scrolling, jumps and exact preapproved Goo
 
 The UI receives a session-storage projection with mode, deadline, notices and bounded event metadata. Only the worker holds the grant. Neither the popup nor the side panel can restore it from storage.
 
-## Batch 07 human handoff
+## Human handoff
 
-Authenticated box signals share the relay's single pending request slot. A matching socket, request ID and reply type are required. Only the extension UI can resume a waiting task. Help and completion discard the grant and outstanding references before presenting an alert. Waiting survives navigation. Completion requires releasing the selection. The worker restores a stored hold only for the same selected tab and never restores an automatic grant.
+Authenticated box signals share the relay's single pending request slot. A matching socket, request ID and reply type are required. Only the extension UI can resume a waiting task. Help and completion discard the grant and outstanding references before presenting an alert. Waiting survives navigation. Completion requires releasing the selection. The worker restores a stored hold only for the same selected tab and keeps automatic access disabled during the hold.
 
 Desktop alerts use fixed messages. Notification clicks recheck the current alert ID and selected tab before requesting focus. A click grants no access. No arbitrary agent text or page contents are included in the alert.
 
-## Batch 08 local pairing
+## Local pairing
 
 The launcher owns a loopback listener. A single connected extension can initiate an in-memory registration. Each registration gets a fresh device ID, an eight-digit code and a five-minute deadline. Five failed attempts cancel the registration. Claiming a code consumes it and binds one pending HTTP request to the issuing socket. The extension must approve its request ID before the original deadline or 60 seconds, whichever comes first. The six-digit terminal number helps the user recognize the claim. The client name is not verified.
 
 Only the claiming terminal receives the random 32-byte bearer credential. The extension receives pairing state and expiry. The MCP route checks the credential on every request and associates pending calls with a revocation signal. A single paired connection can use only the tools enabled at startup. Static server tokens disable pairing to avoid overlapping grants. Status remains accessible locally without a credential.
 
-Registration is temporary. Disconnect, additional browser connections, explicit revocation, launcher exit and expiry invalidate the grant. Revocation cannot reverse an action already dispatched. The local model assumes a trusted machine and a trusted relay. Hosted OAuth, persistent device accounts and multi-agent routing are outside this implementation.
+Registration is temporary. Disconnect, additional browser connections, explicit revocation, launcher exit and expiry invalidate the grant. Revocation cannot reverse an action already dispatched. The local model assumes a trusted machine and a trusted relay. Temporary pairing is independent of hosted OAuth and remembered device keys.
 
-## Batch 08.5 remembered local agent
+## Remembered local agent
 
 The installed MCP command runs over stdio. Each agent process owns one loopback WebSocket listener. This mode registers neither HTTP MCP nor pairing routes. The local agent has the tools selected during setup, even when the extension is offline. Only one process can own port 8787 at a time. If the port is occupied, tool discovery stays available and browser_status reports port_busy. Nodus retries binding every two seconds without connecting to the other listener. Closing stdin closes the MCP server and listener.
 
@@ -72,13 +74,13 @@ The key authenticates local possession. It cannot distinguish other processes wi
 
 Automatic reconnect persists only by opt-in. The selected tab remains in session storage, and explicit disconnect clears the active sharing grant and pending review. Browser restart does not restore tab selection. Forgetting a key removes the extension copy only.
 
-## Batch 09 background approval
+## Background approval
 
 After a verified handshake, the worker marks snapshots received over that socket as remembered. Sharing a preview creates a two-minute offer with a fresh random approval ID. The popup sends that ID back only when the user chooses **Allow background reading**. A different snapshot, stale popup, tab change or disconnect invalidates the approval. Temporary sessions still use the snapshot prefix. An unclaimed offer does not survive a reconnect.
 
 When a tab update ends background access, the worker posts a fixed notification and a toolbar badge. Opening the notification focuses the selected tab. The next document requires fresh review.
 
-## Batch 10 in-page navigation
+## In-page navigation
 
 Snapshots expose up to 50 simple text headings with separate section references and up to 100 controls within the existing text and traversal limits. A jump scrolls a referenced element into view. The worker accepts only the latest snapshot for the selected tab. The injected code rechecks the document, URL, node identity, eligibility, label and markup. Replaced targets consume the snapshot and fail without automatically retrying. A heading reference cannot be used to click or fill.
 

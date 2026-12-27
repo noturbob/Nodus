@@ -4,7 +4,7 @@ Nodus connects a selected browser tab to an AI agent. Only connect agents you tr
 
 ## What leaves the browser
 
-A connected relay receives connection status, tab selection status, request IDs and results. A snapshot can include website text, headings, labels, link destinations and personal details visible on the page. Manual mode lets you preview the snapshot before sharing. With a remembered agent, **Allow agent to read this page** authorizes automatic sharing, including any pending read, without a preview. The extension skips several classes of hidden and sensitive inputs, but it cannot reliably identify every secret. Untrusted page text may also try to influence your agent.
+A connected relay receives connection status, tab selection status, request IDs and results. A snapshot can include website text, headings, labels, link destinations and personal details visible on the page. Manual mode lets you preview the snapshot before sharing. With a remembered agent, **Read this site only until tab closes** authorizes automatic sharing, including any pending read, without a preview. The extension skips several classes of hidden and sensitive inputs, but it cannot reliably identify every secret. Untrusted page text may also try to influence your agent.
 
 After you enable background access, subsequent snapshots of that document can include new text without another preview. Active reading has no time limit. A remembered agent can read new pages on the same origin in that tab and reconnect automatically with the same device key. Session storage retains the tab ID, origin, paused state and a device key fingerprint for recovery. Close or release the tab, explicitly disconnect or stop sharing to end access. In single-site mode a different origin needs approval. **Browse across sites** lets Nodus read signed-in content on successive HTTPS sites in one boxed tab and share it automatically. The optional browser permission covers all HTTPS tabs and persists until removed in Website permissions. The agent's grant ends separately. Action-enabled agents can follow links and send repeated queries to Google, Amazon India or Flipkart without preview. Link visits may change account state even when a URL appears harmless. Temporary connections stay limited to the current document. A held task needs manual intervention. Desktop notifications use fixed messages.
 
@@ -12,9 +12,9 @@ The relay handles proposed actions, including the agent's search terms and propo
 
 ## Storage and deletion
 
-The extension uses session storage for tab selection, status, temporary pairing and recent activity. Snapshot previews and grants are held in memory. Remembering an agent stores its key and reconnect preference in extension local storage. The local setup command also saves a private key file and registers the agent command. The local relay processes requests in memory without a page history database.
+The extension uses session storage for tab selection, status, temporary pairing and recent activity. Preview text stays in memory. A remembered grant can be recovered from session metadata after worker suspension. Remembering an agent stores its key and reconnect preference in extension local storage. The local setup command also saves a private key file and registers the agent command. The local relay processes requests in memory without a page history database.
 
-Use **Stop & disconnect** to stop sharing and release the tab. **Forget agent** removes the browser copy of a remembered key. Remove the MCP entry and local key file as described in the README. These steps cannot recall data already sent to agents or websites. Consult their deletion settings separately.
+Use **Stop & disconnect** to stop sharing and release the tab. **Forget agent** removes the browser copy of a remembered key. Remove the MCP entry and local key file as described in [agent removal](setup.md#change-access-or-remove-an-agent). These steps cannot recall data already sent to agents or websites. Consult their deletion settings separately.
 
 ## Optional hosted builds
 
