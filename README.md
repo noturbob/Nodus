@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 02.5** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Agent connections and browser control are planned. See the [architecture and roadmap](docs/architecture.md).
+**Batch 03** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Browser control is planned. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -45,7 +45,21 @@ This preview remembers one tab ID in Chrome session storage. It requests `storag
 
 Start the server on the default port and select **Connect** in the popup. The side panel should also show **Local relay connected**. Stop the server to see the retry state, then restart it. **Disconnect** cancels retries without releasing the selected tab. The opt-in resets when Chrome restarts.
 
-The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. Only the protocol version and heartbeat frames are exchanged. No tab IDs, page data or credentials are sent. Relay connectivity is separate from agent authorization.
+The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. The relay exchanges a protocol version, heartbeats, request IDs and selection status. No tab IDs, page data or credentials are sent. Relay connectivity is separate from agent authorization.
+
+## Check status over MCP
+
+Rebuild and reload the extension and restart the server when upgrading from Batch 02.5. Click **Connect**, then run `pnpm mcp:status` in another terminal. This uses the official SDK and does not modify your agent configuration.
+
+To register with Codex, run the following once and start a new session.
+
+```sh
+codex mcp add nodus --url http://127.0.0.1:8787/mcp
+```
+
+Ask the client to call `browser_status`. The tool returns `idle` when connected with no selection, `boxed` for a selected tab, `offline` when disconnected, `multiple` when more than one extension is connected, or `timeout` after three seconds without an answer. Disconnect extra browsers before retrying.
+
+Any local process can query this status while connected. Keep the endpoint on loopback. Hosted chat clients cannot reach it. There is no agent pairing, page reading or browser control yet.
 
 ## Frontend stack
 

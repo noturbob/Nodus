@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "mcp:status": "node apps/server/src/status.ts",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

@@ -21,3 +21,9 @@ Build the connection UI, authenticated relay and MCP adapter first. Add tab isol
 The extension worker owns a single opt-in WebSocket. Fastify checks for a Chromium, Firefox or Safari extension origin and the shared versioned subprotocol before upgrading. These checks do not authenticate a device. Keep the listener on loopback and require authenticated pairing before introducing remote commands.
 
 After the server sends `ready`, the worker sends `ping` every 20 seconds and expects `pong` within eight seconds. The server expires silent sockets after 60 seconds. Unrecognized frames end the connection. Reconnect delays double from one second up to 30 seconds. A one-minute Chrome alarm wakes a suspended worker to recover an enabled session. The popup and side panel share status through session storage.
+
+## Batch 03 read-only MCP
+
+Each POST to `/mcp` uses a stateless Streamable HTTP transport. The local server checks the loopback Host and rejects requests carrying Origin. These restrictions do not authenticate clients.
+
+Concurrent status calls share one pending probe. A single extension answers a request ID with `idle` or `boxed` from session storage. Correlate responses to the same socket and ID, expire after three seconds and discard late replies. A disconnect or second connection ends the probe. Agent requests never provide a tab ID or executable action.
