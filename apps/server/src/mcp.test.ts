@@ -73,3 +73,50 @@ test("MCP discovers only status and queries one live extension", {
   first.close();
   assert.deepEqual(await pending, { status: "offline" });
 });
+
+test("snapshot requires a bearer token and a matching one-shot response", {
+  timeout: 8000,
+}, async (t) => {
+  const token = crypto.randomUUID();
+  const app = createApp(token);
+  const address = await app.listen({ host: "127.0.0.1", port: 0 });
+  const socket = new WebSocket(
+    `${address.replace("http:", "ws:")}/relay`,
+    relayProtocol,
+    { origin: `chrome-extension://${"b".repeat(32)}` },
+  );
+  t.after(async () => {
+    socket.terminate();
+    await app.close();
+  });
+  await once(socket, "message");
+  for (const auth of ["wrong", token]) {
+    const client = new Client({ name: "preview", version: "1" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("/mcp", address), {
+        requestInit: { headers: { Authorization: `Bearer ${auth}` } },
+      }),
+    );
+    const tools = (await client.listTools()).tools.map((x) => x.name);
+    assert.equal(tools.includes("browser_snapshot"), auth === token);
+    const read = () =>
+      client.callTool({ name: "browser_snapshot", arguments: {} });
+    if (auth === token) {
+      const incoming = once(socket, "message");
+      const result = read();
+      const frame = String((await incoming)[0]);
+      assert.match(frame, /^snapshot:[a-f0-9-]{36}$/);
+      assert.equal((await read()).isError, true);
+      socket.send(`snapshot:${crypto.randomUUID()}:stale`);
+      socket.send(`${frame}:heading: Hello`);
+      assert.deepEqual((await result).content, [
+        { type: "text", text: "heading: Hello" },
+      ]);
+      const again = once(socket, "message");
+      const denied = read();
+      socket.send(`${String((await again)[0])}:`);
+      assert.equal((await denied).isError, true);
+    }
+    await client.close();
+  }
+});

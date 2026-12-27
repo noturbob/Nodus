@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { heartbeatMs, statusResponse } from "@nodus/protocol";
+import {
+  heartbeatMs,
+  snapshotReply,
+  snapshotTimeout,
+  statusResponse,
+} from "@nodus/protocol";
 import type WebSocket from "ws";
 
 export type Status = "offline" | "multiple" | "timeout" | "boxed" | "idle";
@@ -12,13 +17,40 @@ export class Relay {
     result: Promise<Status>;
   };
 
+  private read?: {
+    socket: WebSocket;
+    id: string;
+    finish: (text?: string) => void;
+  };
+  async snapshot(signal: AbortSignal) {
+    if (signal.aborted || this.clients.size !== 1 || this.read) return;
+    const [socket] = this.clients;
+    const id = randomUUID();
+    const { promise, resolve } = Promise.withResolvers<string | undefined>();
+    const cancel = () => finish();
+    const timer = setTimeout(cancel, snapshotTimeout);
+    const finish = (text?: string) => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", cancel);
+      this.read = undefined;
+      if (!text && socket.readyState === 1) socket.send(`cancel:${id}`);
+      resolve(text);
+    };
+    this.read = { socket, id, finish };
+    signal.addEventListener("abort", cancel, { once: true });
+    socket.send(`snapshot:${id}`);
+    return promise;
+  }
+
   attach(socket: WebSocket) {
     this.clients.add(socket);
+    this.read?.finish();
     this.pending?.finish("multiple");
     const timer = setTimeout(() => socket.terminate(), heartbeatMs * 3);
     socket.on("close", () => {
       clearTimeout(timer);
       this.clients.delete(socket);
+      if (this.read?.socket === socket) this.read.finish();
       if (this.pending?.socket === socket) this.pending.finish("offline");
     });
     socket.on("message", (frame, binary) => {
@@ -26,6 +58,12 @@ export class Relay {
       if (text === "ping") {
         timer.refresh();
         socket.send("pong");
+        return;
+      }
+      const reply = snapshotReply.exec(text);
+      if (reply) {
+        if (this.read?.socket === socket && reply[1] === this.read.id)
+          this.read.finish(reply[2]);
         return;
       }
       const match = statusResponse.exec(text);

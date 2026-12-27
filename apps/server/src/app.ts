@@ -4,15 +4,15 @@ import Fastify from "fastify";
 import { registerMcp } from "./mcp.ts";
 import { Relay } from "./relay.ts";
 
-export function createApp() {
+export function createApp(token?: string) {
   const app = Fastify();
   const relay = new Relay();
-  registerMcp(app, relay);
+  registerMcp(app, relay, token);
   app.get("/health", async () => ({
     status: "ok",
     protocolVersion: PROTOCOL_VERSION,
   }));
-  app.register(websocket, { options: { maxPayload: 128 } });
+  app.register(websocket, { options: { maxPayload: 65536 } });
   app.register(async (routes) => {
     routes.get(
       "/relay",
