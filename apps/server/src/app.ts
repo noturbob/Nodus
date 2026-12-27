@@ -1,9 +1,11 @@
 import websocket from "@fastify/websocket";
-import { heartbeatMs, PROTOCOL_VERSION, relayProtocol } from "@nodus/protocol";
+import { PROTOCOL_VERSION, relayProtocol } from "@nodus/protocol";
 import Fastify from "fastify";
+import { Relay } from "./relay.ts";
 
 export function createApp() {
   const app = Fastify();
+  const relay = new Relay();
   app.get("/health", async () => ({
     status: "ok",
     protocolVersion: PROTOCOL_VERSION,
@@ -22,17 +24,7 @@ export function createApp() {
             return reply.code(403).send();
         },
       },
-      (socket) => {
-        const timeout = setTimeout(() => socket.terminate(), heartbeatMs * 3);
-        socket.on("close", () => clearTimeout(timeout));
-        socket.on("message", (frame, binary) => {
-          if (binary || frame.toString() !== "ping")
-            return socket.close(1008, "Unexpected frame");
-          timeout.refresh();
-          socket.send("pong");
-        });
-        socket.send("ready");
-      },
+      (socket) => relay.attach(socket),
     );
   });
   return app;

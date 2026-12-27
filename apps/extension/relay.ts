@@ -1,4 +1,4 @@
-import { heartbeatMs, relayProtocol } from "@nodus/protocol";
+import { heartbeatMs, relayProtocol, statusRequest } from "@nodus/protocol";
 import { browser } from "wxt/browser";
 
 export function initRelay() {
@@ -29,6 +29,16 @@ export function initRelay() {
     ws.onclose = failed;
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
+      const request = typeof data === "string" && statusRequest.exec(data);
+      if (expected !== "ready" && request) {
+        void store.get("box").then(({ box }) => {
+          if (socket === ws && ws.readyState === WebSocket.OPEN)
+            ws.send(
+              `status:${request[1]}:${typeof box === "number" ? "boxed" : "idle"}`,
+            );
+        }, failed);
+        return;
+      }
       if (data !== expected || ws.protocol !== relayProtocol) return failed();
       clearTimeout(timer);
       if (expected === "ready") {
