@@ -18,6 +18,6 @@ Build the connection UI, authenticated relay and MCP adapter first. Add tab isol
 
 ## Batch 02 local transport
 
-The extension worker owns a single opt-in WebSocket. Fastify checks for a Chrome extension origin and the shared versioned subprotocol before upgrading. These checks do not authenticate a device. Keep the listener on loopback and require authenticated pairing before introducing remote commands.
+The extension worker owns a single opt-in WebSocket. Fastify checks for a Chromium, Firefox or Safari extension origin and the shared versioned subprotocol before upgrading. These checks do not authenticate a device. Keep the listener on loopback and require authenticated pairing before introducing remote commands.
 
 After the server sends `ready`, the worker sends `ping` every 20 seconds and expects `pong` within eight seconds. The server expires silent sockets after 60 seconds. Unrecognized frames end the connection. Reconnect delays double from one second up to 30 seconds. A one-minute Chrome alarm wakes a suspended worker to recover an enabled session. The popup and side panel share status through session storage.

@@ -15,3 +15,5 @@ jobs:
           version: 12.28.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm build:all
+      - run: node scripts/check-browsers.mjs

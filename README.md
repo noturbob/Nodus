@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 02** includes a Chrome Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Agent connections and browser control are planned. See the [architecture and roadmap](docs/architecture.md).
+**Batch 02.5** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Agent connections and browser control are planned. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -11,12 +11,27 @@ Use Node.js 24 or newer and pnpm 12.28.0. Run from the repository root.
 ```sh
 pnpm install --frozen-lockfile
 pnpm check
+pnpm build:all
+node scripts/check-browsers.mjs
 pnpm --filter @nodus/server start
 ```
 
 Visit http://127.0.0.1:8787/health to check the server. Set PORT in your shell to override the default.
 
-In Chrome, open chrome://extensions, enable Developer mode, click **Load unpacked** and select `apps/extension/.output/chrome-mv3`. Reload the extension after rebuilding. Chrome 116 or newer is required.
+## Load a desktop build
+
+All paths below are under `apps/extension/.output/`. Reload after rebuilding.
+
+| Browser                                              | Build                | Installation                                                                                                                                                                                                                                            |
+| ---------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Firefox 140+ and compatible Zen versions             | `pnpm build:firefox` | Visit `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `firefox-mv3/manifest.json`. Repeat after restarting Firefox.                                                                                                |
+| Chrome 116+, Brave, Opera, Opera GX, Vivaldi and Arc | `pnpm build:chrome`  | Enable developer mode in the extensions manager and load `chrome-mv3` unpacked.                                                                                                                                                                         |
+| Edge                                                 | `pnpm build:edge`    | Load `edge-mv3` unpacked from `edge://extensions`.                                                                                                                                                                                                      |
+| Safari on macOS                                      | `pnpm build:safari`  | Experimental web assets only. On macOS with Xcode, run `xcrun safari-web-extension-converter apps/extension/.output/safari-mv3` from the repo root. Review compatibility warnings, sign and run the generated app, then enable the extension in Safari. |
+
+Firefox and Chromium received local smoke tests. Other browsers are compatibility targets. The popup offers native sidebar controls where supported and a separate controls tab otherwise. Select an existing page from its toolbar popup when using the fallback.
+
+Use `pnpm dev:firefox`, `pnpm dev:chrome` or `pnpm dev:edge` for development. `pnpm dev:safari` produces a development build without launching Safari. Use the production build for conversion.
 
 ## Try Boxed Mode locally
 

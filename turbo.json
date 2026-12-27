@@ -1,6 +1,9 @@
 {
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".output/**"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".output/chrome-mv3/**"]
+    },
     "typecheck": {},
     "test": {}
   }

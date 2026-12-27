@@ -18,7 +18,7 @@
     "build:chrome": "pnpm --filter @nodus/extension exec wxt build -b chrome",
     "dev:edge": "pnpm --filter @nodus/extension exec wxt -b edge",
     "build:edge": "pnpm --filter @nodus/extension exec wxt build -b edge",
-    "dev:safari": "pnpm --filter @nodus/extension exec wxt -b safari --no-open",
+    "dev:safari": "pnpm --filter @nodus/extension exec wxt build -b safari -m development",
     "build:safari": "pnpm --filter @nodus/extension exec wxt build -b safari",
     "build:all": "pnpm build && pnpm build:firefox && pnpm build:edge && pnpm build:safari"
   },
