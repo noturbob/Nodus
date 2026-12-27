@@ -1,0 +1,246 @@
+import type { Action } from "@nodus/protocol";
+
+type Target = { node: HTMLElement; label: string; markup: string };
+type Page = {
+  id: string;
+  href: string;
+  base: string;
+  targets: Map<string, Target>;
+};
+
+// Self-contained for scripting.executeScript. Element identities stay in the isolated world.
+export function page(
+  id: string,
+  limit: number,
+  action: Action | null,
+  execute: boolean,
+): string {
+  const state = globalThis as typeof globalThis & { nodusPage?: Page };
+  if (
+    !["http:", "https:"].includes(location.protocol) ||
+    document.visibilityState !== "visible"
+  )
+    return "";
+  function permitted(url: string) {
+    try {
+      const dest = new URL(url);
+      return dest.origin === location.origin &&
+        dest.protocol === location.protocol &&
+        !dest.username &&
+        !dest.password
+        ? dest.href
+        : "";
+    } catch {
+      return "";
+    }
+  }
+  function describe(node: HTMLElement) {
+    const input =
+      node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
+    const source = input ? node.labels?.[0] : node;
+    // Inner text respects display:none. Ignore containers with private descendants.
+    let visible = "";
+    if (
+      source?.checkVisibility() &&
+      !source.querySelector(
+        "textarea,[hidden],[aria-hidden=true],[contenteditable],script,style",
+      )
+    ) {
+      // biome-ignore lint/performance/useDomNodeTextContent: exclude non-rendered descendants.
+      visible = source.innerText;
+    }
+    return (
+      visible ||
+      node.getAttribute("aria-label") ||
+      (input ? node.placeholder : "")
+    )
+      ?.replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160);
+  }
+  function eligible(el: HTMLElement) {
+    if (
+      !el.isConnected ||
+      el.closest(
+        "[inert],[hidden],[aria-hidden=true],[aria-disabled=true],[contenteditable]",
+      ) ||
+      el.matches(":disabled") ||
+      !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+    )
+      return false;
+    if (el instanceof HTMLAnchorElement)
+      return (
+        !!permitted(el.href) &&
+        !el.hasAttribute("download") &&
+        (!el.target || el.target === "_self")
+      );
+    if (el instanceof HTMLButtonElement)
+      return el.type === "button" || (!el.form && el.type !== "reset");
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      return (
+        !el.readOnly &&
+        (el instanceof HTMLTextAreaElement ||
+          ["text", "search"].includes(el.type)) &&
+        ["", "off", "on"].includes(el.autocomplete) &&
+        !/pass(word|code)?|otp|token|pin\b|payment|card|cvc|cvv|secret|verification/i.test(
+          [
+            el.name,
+            el.id,
+            el.placeholder,
+            el.getAttribute("aria-label"),
+            el.labels?.[0]?.textContent,
+          ].join(" "),
+        )
+      );
+    }
+    return false;
+  }
+  if (action) {
+    const saved = state.nodusPage;
+    if (
+      !saved ||
+      saved.id !== id ||
+      action.snapshotId !== id ||
+      location.href !== saved.href ||
+      saved.base !== document.baseURI
+    )
+      return "";
+    if (execute) delete state.nodusPage;
+    if (action.kind === "navigate") {
+      const dest = permitted(action.url);
+      if (!dest) return "";
+      if (execute) location.assign(dest);
+      return `Navigate to ${dest}`;
+    }
+    if (action.kind === "scroll") {
+      if (execute) window.scrollBy(0, action.pixels);
+      return `Scroll ${action.pixels}px on ${location.origin}`;
+    }
+    const entry = saved.targets.get(action.ref);
+    if (
+      !entry ||
+      !eligible(entry.node) ||
+      describe(entry.node) !== entry.label ||
+      entry.markup !== entry.node.outerHTML
+    )
+      return "";
+    const el = entry.node;
+    const label = `${location.origin} • ${action.ref} • ${entry.label}`;
+    if (action.kind === "fill") {
+      if (
+        !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
+      )
+        return "";
+      if (execute) {
+        const proto =
+          el instanceof HTMLInputElement
+            ? HTMLInputElement.prototype
+            : HTMLTextAreaElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(
+          el,
+          action.value,
+        );
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return `Replace text in ${label}\nWith: ${JSON.stringify(action.value)}`;
+    }
+    if (el instanceof HTMLAnchorElement) {
+      if (execute) location.assign(el.href);
+      return `Follow ${label}\n${el.href}`;
+    }
+    if (!(el instanceof HTMLButtonElement)) return "";
+    if (execute) el.click();
+    return `Click ${label}`;
+  }
+  const indexed = new Set<HTMLElement>();
+  const targets = new Map<string, Target>();
+  state.nodusPage = {
+    id,
+    href: location.href,
+    base: document.baseURI,
+    targets,
+  };
+  const lines = [`snapshotId: ${id}`];
+  let length = lines[0].length + 1;
+  const walker = document.createTreeWalker(
+    document.body,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    {
+      acceptNode(node) {
+        if (!(node instanceof Element)) return NodeFilter.FILTER_ACCEPT;
+        if (
+          node.matches(
+            "script,style,noscript,template,iframe,object,embed,select,[contenteditable],[role=textbox],[hidden],[inert],[aria-hidden=true]",
+          )
+        )
+          return NodeFilter.FILTER_REJECT;
+        const style = getComputedStyle(node);
+        return style.display === "none" ||
+          style.visibility !== "visible" ||
+          style.opacity === "0" ||
+          style.contentVisibility === "hidden"
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT;
+      },
+    },
+  );
+
+  for (let i = 0; i < 12000 && length < limit; i++) {
+    const node = walker.nextNode();
+    if (!node) break;
+    if (
+      node instanceof HTMLElement &&
+      node.matches("input,textarea,a[href],button")
+    ) {
+      const input =
+        node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
+      const label = describe(node);
+      if (
+        eligible(node) &&
+        label &&
+        targets.size < 100 &&
+        node.outerHTML.length < 8192
+      ) {
+        const ref = `e${targets.size + 1}`;
+        const role = input
+          ? "textbox"
+          : node instanceof HTMLAnchorElement
+            ? "link"
+            : "button";
+        const line = `[${ref} ${role}] ${label}`;
+        if (length + line.length > limit) break;
+        indexed.add(node);
+        targets.set(ref, { node, label, markup: node.outerHTML });
+        lines.push(line);
+        length += line.length + 1;
+      }
+      continue;
+    }
+    if (node.nodeType !== Node.TEXT_NODE) continue;
+    const text = node.textContent?.slice(0, limit).replace(/\s+/g, " ").trim();
+    const parent = node.parentElement;
+    if (
+      !text ||
+      !parent ||
+      parent.isContentEditable ||
+      parent.closest("textarea,input") ||
+      indexed.has(parent.closest("a[href],button") as HTMLElement)
+    )
+      continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rect = range.getBoundingClientRect();
+    if (!rect.width || !rect.height || rect.right < 0 || rect.bottom < 0)
+      continue;
+    const tag = parent.closest(
+      "a,button,h1,h2,h3,h4,h5,h6,li,label,[role=button],[role=link]",
+    );
+    const role = tag?.matches("[role=button],[role=link]")
+      ? tag.getAttribute("role")
+      : tag?.localName;
+    const line = role ? `[${role === "a" ? "link" : role}] ${text}` : text;
+    lines.push(line);
+    length += line.length + 1;
+  }
+  return lines.length === 1 ? "" : lines.join("\n").slice(0, limit);
+}

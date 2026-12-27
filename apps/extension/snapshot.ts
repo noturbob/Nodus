@@ -1,57 +1,7 @@
+import type { Action } from "@nodus/protocol";
 import { snapshotLimit, snapshotTimeout } from "@nodus/protocol";
 import { browser } from "wxt/browser";
-
-// Runs in the isolated world of the top frame. Keep this function self-contained.
-export function collect(limit: number) {
-  if (!["http:", "https:"].includes(location.protocol)) return "";
-  const lines: string[] = [];
-  const walker = document.createTreeWalker(
-    document.body,
-    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-    {
-      acceptNode(node) {
-        if (!(node instanceof Element)) return NodeFilter.FILTER_ACCEPT;
-        if (
-          node.matches(
-            "script,style,noscript,template,iframe,object,embed,input,textarea,select,[contenteditable],[role=textbox],[hidden],[inert],[aria-hidden=true]",
-          )
-        )
-          return NodeFilter.FILTER_REJECT;
-        const style = getComputedStyle(node);
-        return style.display === "none" ||
-          style.visibility !== "visible" ||
-          style.opacity === "0" ||
-          style.contentVisibility === "hidden"
-          ? NodeFilter.FILTER_REJECT
-          : NodeFilter.FILTER_ACCEPT;
-      },
-    },
-  );
-  let length = 0;
-  for (let i = 0; i < 12000 && length < limit; i++) {
-    const node = walker.nextNode();
-    if (!node) break;
-    if (node.nodeType !== Node.TEXT_NODE) continue;
-    const text = node.textContent?.slice(0, limit).replace(/\s+/g, " ").trim();
-    const parent = node.parentElement;
-    if (!text || !parent || parent.isContentEditable) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const rect = range.getBoundingClientRect();
-    if (!rect.width || !rect.height || rect.right < 0 || rect.bottom < 0)
-      continue;
-    const tag = parent.closest(
-      "a,button,h1,h2,h3,h4,h5,h6,li,label,[role=button],[role=link]",
-    );
-    const role = tag?.matches("[role=button],[role=link]")
-      ? tag.getAttribute("role")
-      : tag?.localName;
-    const line = role ? `[${role === "a" ? "link" : role}] ${text}` : text;
-    lines.push(line);
-    length += line.length + 1;
-  }
-  return lines.join("\n").slice(0, limit);
-}
+import { page } from "./page";
 
 type Request = {
   id: string;
@@ -59,8 +9,11 @@ type Request = {
   expires: number;
   send: (text: string) => void;
   preview?: string;
+  command?: Action;
+  busy?: boolean;
 };
 export function approvals() {
+  let shared: { id: string; tab: number } | undefined;
   let current: Request | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const store = browser.storage.session;
@@ -72,40 +25,65 @@ export function approvals() {
     clearTimeout(timer);
     badge("");
     void store.remove("readId");
-    request.send(text);
+    request.send(request.busy && !text ? "unknown" : text);
   }
   void store.remove("readId");
   badge("");
   browser.tabs.onRemoved.addListener((id) => {
+    if (shared?.tab === id) shared = undefined;
     if (current?.tab === id) finish();
   });
   browser.tabs.onUpdated.addListener((id, change) => {
     if (
-      current?.tab === id &&
-      (change.status === "loading" ||
-        change.url !== undefined ||
-        change.discarded)
-    )
-      finish();
+      change.status === "loading" ||
+      change.url !== undefined ||
+      change.discarded
+    ) {
+      if (shared?.tab === id) shared = undefined;
+      if (current?.tab === id && !current.busy) finish();
+    }
   });
   store.onChanged.addListener((change) => {
-    if (change.box && change.box.oldValue !== change.box.newValue) finish();
+    if (change.box && change.box.oldValue !== change.box.newValue) {
+      shared = undefined;
+      finish();
+    }
   });
   return {
     cancel(id?: string) {
+      if (!id) shared = undefined;
       if (!id || id === current?.id) finish();
     },
-    async begin(id: string, send: Request["send"], alive: () => boolean) {
+    async begin(
+      id: string,
+      send: Request["send"],
+      alive: () => boolean,
+      command?: Action,
+    ) {
       const { box } = await store.get("box");
       if (!alive() || current || typeof box !== "number") return send("");
-      current = { id, tab: box, expires: Date.now() + snapshotTimeout, send };
+      if (command && (shared?.id !== command.snapshotId || shared.tab !== box))
+        return send("");
+      shared = undefined;
+      current = {
+        id,
+        tab: box,
+        command,
+        expires: Date.now() + snapshotTimeout,
+        send,
+      };
       timer = setTimeout(() => finish(), snapshotTimeout);
       badge("?");
-      await store.set({ readId: id });
+      await store.set({ readId: command ? `action:${id}` : id });
     },
     async handle(id: string, action: string) {
       const req = current;
-      if (!req || id !== req.id) throw new Error("This request expired.");
+      if (
+        !req ||
+        req.busy ||
+        id !== (req.command ? `action:${req.id}` : req.id)
+      )
+        throw new Error("This request expired.");
       if (action === "deny") {
         finish();
         return;
@@ -121,21 +99,44 @@ export function approvals() {
         throw new Error("Open the boxed tab and click the Nodus toolbar icon.");
       if (req !== current || req.expires <= Date.now())
         throw new Error("Request canceled.");
-      if (action === "preview") {
+      if (req.busy) throw new Error("Already executing.");
+      if (action === "share" && req.preview && !req.command) {
+        shared = { id: req.id, tab: req.tab };
+        finish(req.preview);
+        return;
+      }
+      const execute = action === "approve" && !!req.command && !!req.preview;
+      if (action !== "preview" && !execute) throw new Error("Review first.");
+      if (req.preview && !execute) return req.preview;
+      req.busy = execute;
+      try {
         const [frame] = await browser.scripting.executeScript({
           target: { tabId: req.tab, frameIds: [0] },
-          func: collect,
-          args: [snapshotLimit],
+          func: page,
+          args: [
+            req.command?.snapshotId ?? req.id,
+            snapshotLimit,
+            req.command ?? null,
+            execute,
+          ],
         });
-        if (req !== current || !frame?.result)
+        if (current !== req) return;
+        if (!frame?.result) {
+          finish();
           throw new Error(
-            "No readable text. Open Nodus from the toolbar on a normal web page.",
+            "Page or target unavailable. Request a new snapshot.",
           );
+        }
+        if (execute) {
+          finish("done");
+          return;
+        }
         req.preview ??= frame.result;
         return req.preview;
+      } catch (error) {
+        if (current === req) finish();
+        throw error;
       }
-      if (action === "share" && req.preview) finish(req.preview);
-      else throw new Error("Preview the snapshot first.");
     },
   };
 }

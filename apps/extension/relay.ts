@@ -1,5 +1,7 @@
 import {
+  actionFrame,
   heartbeatMs,
+  parseAction,
   relayProtocol,
   snapshotRequest,
   statusRequest,
@@ -37,6 +39,17 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
       if (expected !== "ready" && typeof data === "string") {
+        const frame = actionFrame.exec(data);
+        if (frame) {
+          const command = parseAction(frame[2]);
+          const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;
+          const send = (text: string) => {
+            if (alive()) ws.send(`result:${frame[1]}:${text || "blocked"}`);
+          };
+          if (!command) return send("");
+          void reads.begin(frame[1], send, alive, command);
+          return;
+        }
         const snapshot = snapshotRequest.exec(data);
         if (snapshot) {
           const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;

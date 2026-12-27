@@ -24,7 +24,7 @@ export default defineBackground(() => {
       !sender.url?.startsWith(browser.runtime.getURL("/"))
     )
       return;
-    if (["preview", "share", "deny"].includes(msg.action)) {
+    if (["preview", "share", "deny", "approve"].includes(msg.action)) {
       reads.handle(msg.readId, msg.action).then(
         (text) => reply({ text }),
         (err) => reply({ error: err.message }),

@@ -8,7 +8,7 @@ document.body.insertAdjacentHTML(
 <header class="flex items-center gap-2">
 <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3448cd" stroke-width="4"><path d="M5 27V10a5 5 0 0 1 10 0v12a5 5 0 0 0 10 0V5"/></svg>
 <strong class="text-xl tracking-tight">Nodus</strong>
-<span class="ml-auto text-xs text-slate-600">Read-only MCP</span>
+<span class="ml-auto text-xs text-slate-600">Local MCP</span>
 </header>
 <main hidden>
 <svg id="drawing" class="my-3 w-full" viewBox="0 0 312 110" aria-hidden="true">
@@ -149,6 +149,17 @@ run(refreshRelay);
 const preview = get("pre");
 function renderRequest(id: unknown) {
   const active = typeof id === "string";
+  const command = active && id.startsWith("action:");
+  get("aside strong").textContent = command
+    ? "Action requested"
+    : "Snapshot requested";
+  get("aside p").textContent = command
+    ? "Check the target and any text carefully. Websites can react immediately. Deny sensitive or unexpected actions."
+    : "Review the text before sharing. It may contain private information.";
+  get("#preview").textContent = command
+    ? "Review action"
+    : "Preview text locally";
+  get("#share").textContent = command ? "Approve once" : "Share once";
   get("aside").hidden = !active;
   get("#drawing").classList.toggle("hidden", active);
   preview.textContent = "";
@@ -161,7 +172,7 @@ function renderRequest(id: unknown) {
     get(`#${action}`).onclick = () =>
       run(async () => {
         const result = await browser.runtime.sendMessage({
-          action,
+          action: command && action === "share" ? "approve" : action,
           readId: id,
         });
         if (result.error) throw new Error(result.error);
