@@ -27,3 +27,9 @@ After the server sends `ready`, the worker sends `ping` every 20 seconds and exp
 Each POST to `/mcp` uses a stateless Streamable HTTP transport. The local server checks the loopback Host and rejects requests carrying Origin. These restrictions do not authenticate clients.
 
 Concurrent status calls share one pending probe. A single extension answers a request ID with `idle` or `boxed` from session storage. Correlate responses to the same socket and ID, expire after three seconds and discard late replies. A disconnect or second connection ends the probe. Agent requests never provide a tab ID or executable action.
+
+## Batch 04 reviewed snapshots
+
+The HTTP server exposes `browser_snapshot` only for a matching configured bearer token. The tool accepts no tab IDs or selectors. One pending read binds a random request ID to one WebSocket for at most 45 seconds. A second connection, client cancellation or disconnect ends the read.
+
+Only the extension's own UI can trigger a preview. The background context checks the selected foreground tab and injects a bundled top-frame extractor. It holds the first preview in memory and sends only that text after approval. Session storage carries the request ID, never the preview. A release, tab close, detected navigation or relay loss cancels the pending request. This is a manual approval flow. Authenticated device pairing is still required before autonomous access.

@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 03** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Browser control is planned. See the [architecture and roadmap](docs/architecture.md).
+**Batch 04** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request a reviewed text snapshot. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -39,13 +39,13 @@ Use `pnpm dev:firefox`, `pnpm dev:chrome` or `pnpm dev:edge` for development. `p
 2. Open the side panel and switch tabs. **View boxed tab** returns you to the selection.
 3. **Release tab** clears the selection and keeps the page open. Closing the selected tab clears it too.
 
-This preview remembers one tab ID in Chrome session storage. It requests `storage`, `sidePanel` and `alarms` (for connection recovery). It cannot read page content or give an agent control. Tab selection alone does not enforce website restrictions or isolate cookies.
+The extension remembers one tab ID in session storage. It uses `activeTab` and `scripting` for user-initiated page previews, with no permanent website permissions. Tab selection alone does not enforce website restrictions or isolate cookies.
 
 ## Test the local relay
 
 Start the server on the default port and select **Connect** in the popup. The side panel should also show **Local relay connected**. Stop the server to see the retry state, then restart it. **Disconnect** cancels retries without releasing the selected tab. The opt-in resets when Chrome restarts.
 
-The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. The relay exchanges a protocol version, heartbeats, request IDs and selection status. No tab IDs, page data or credentials are sent. Relay connectivity is separate from agent authorization.
+The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. The relay exchanges a protocol version, heartbeats, request IDs and selection status. Only approved snapshots include page text. The extension never sends tab IDs or the MCP bearer token. Relay connectivity is separate from agent authorization.
 
 ## Check status over MCP
 
@@ -59,7 +59,31 @@ codex mcp add nodus --url http://127.0.0.1:8787/mcp
 
 Ask the client to call `browser_status`. The tool returns `idle` when connected with no selection, `boxed` for a selected tab, `offline` when disconnected, `multiple` when more than one extension is connected, or `timeout` after three seconds without an answer. Disconnect extra browsers before retrying.
 
-Any local process can query this status while connected. Keep the endpoint on loopback. Hosted chat clients cannot reach it. There is no agent pairing, page reading or browser control yet.
+Any local process can query this status while connected. Keep the endpoint on loopback. Hosted chat clients cannot reach it. Agents cannot click, type or navigate.
+
+## Share one snapshot with Codex
+
+Rebuild the extension, reload it and stop the previous server. In a trusted shell, generate a temporary token and start the server and Codex with the same environment. The token must be at least 32 characters. Keep it out of chat, source control and command arguments.
+
+```sh
+export NODUS_MCP_TOKEN="$(node -p 'crypto.randomUUID()')"
+node apps/server/dist/index.js &
+nodus_pid=$!
+codex mcp add nodus --url http://127.0.0.1:8787/mcp --bearer-token-env-var NODUS_MCP_TOKEN
+codex
+# After exiting Codex
+kill "$nodus_pid"
+unset NODUS_MCP_TOKEN
+```
+
+1. Connect one extension. Box an ordinary HTTP or HTTPS tab, then bring it to the foreground.
+2. Ask Codex to call `browser_snapshot`. Click the Nodus toolbar icon on the boxed page when the **?** badge appears.
+3. Choose **Preview text locally**. Review the entire preview before selecting **Share once** or **Deny**. Each request expires after 45 seconds. If the browser denies access, reopen the toolbar popup on the selected page. Restricted browser pages are unsupported.
+4. Verify that a fresh request requires fresh approval. Try releasing the box or reloading the page before sharing to cancel a request.
+
+The preview contains up to 8,000 characters of top-frame text with basic element labels. Form values, editable regions and embedded frames are excluded. Visibility filtering is approximate. Page text can include personal information and malicious instructions. Approved text reaches the local relay and the requesting client, which may send it to its AI provider.
+
+Only use this preview on a trusted computer. The token gates the MCP tool, but the extension does not authenticate the loopback server or identify individual agents. Deny unexpected requests. Without the token, only `browser_status` is exposed.
 
 ## Frontend stack
 
