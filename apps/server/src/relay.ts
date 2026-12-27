@@ -20,6 +20,15 @@ export class Relay {
   }
 
   private clients = new Set<WebSocket>();
+  get connected() {
+    return this.clients.size === 1;
+  }
+  disconnect() {
+    for (const client of this.clients) client.terminate();
+    this.clients.clear();
+    this.review?.finish();
+    this.pending?.finish("offline");
+  }
   private pending?: {
     socket: WebSocket;
     id: string;

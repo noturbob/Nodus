@@ -42,7 +42,7 @@ export function createApp(token?: string, actions = false) {
 }
 
 export function withBrowser(
-  attach: (socket: WebSocket) => void,
+  attach: (socket: WebSocket, url: string) => void,
   app = Fastify(),
 ) {
   app.register(websocket, { options: { maxPayload: 65536 } });
@@ -59,7 +59,7 @@ export function withBrowser(
             return reply.code(403).send();
         },
       },
-      attach,
+      (socket, req) => attach(socket, req.url),
     );
   });
   return app;

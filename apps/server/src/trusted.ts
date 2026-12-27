@@ -3,7 +3,11 @@ import type WebSocket from "ws";
 import type { Relay } from "./relay.ts";
 
 // Both peers contribute a fresh nonce. Bind each proof to its direction.
-export function authenticate(socket: WebSocket, relay: Relay, key: string) {
+export function authenticate(
+  socket: WebSocket,
+  relay: Relay | (() => void),
+  key: string,
+) {
   const challenge = randomBytes(32).toString("hex");
   const timer = setTimeout(() => socket.terminate(), 7500);
   socket.once("close", () => clearTimeout(timer));
@@ -19,7 +23,8 @@ export function authenticate(socket: WebSocket, relay: Relay, key: string) {
       return socket.close(1008);
     clearTimeout(timer);
     socket.send(`verified:${proof("relay").toString("hex")}`);
-    relay.attach(socket);
+    if (typeof relay === "function") relay();
+    else relay.attach(socket);
   });
   socket.send(`challenge:${challenge}`);
 }

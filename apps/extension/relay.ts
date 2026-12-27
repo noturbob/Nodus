@@ -10,7 +10,7 @@ import {
 } from "@nodus/protocol";
 import { browser } from "wxt/browser";
 import type { approvals } from "./snapshot";
-import { answer } from "./trust";
+import { answer, endpoint } from "./trust";
 
 export function initRelay(reads: ReturnType<typeof approvals>) {
   const store = browser.storage.session;
@@ -32,7 +32,9 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     if (!enabled || socket) return;
     clearTimeout(timer);
     status(failures ? "retrying" : "connecting");
-    const ws = new WebSocket("ws://127.0.0.1:8787/relay", relayProtocol);
+    const url = endpoint(key);
+    if (!url) return status("unverified");
+    const ws = new WebSocket(url, relayProtocol);
     socket = ws;
     function failed() {
       if (socket !== ws) return;

@@ -2,6 +2,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": ["NODUS_ORIGIN"],
       "outputs": ["dist/**", ".output/chrome-mv3/**"]
     },
     "typecheck": {},

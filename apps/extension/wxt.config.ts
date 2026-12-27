@@ -1,9 +1,18 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 
+const hosted = process.env.NODUS_ORIGIN ?? "";
+if (
+  hosted &&
+  (new URL(hosted).origin !== hosted || !hosted.startsWith("https://"))
+)
+  throw new Error("NODUS_ORIGIN must be an HTTPS origin");
 export default defineConfig({
   manifestVersion: 3,
-  vite: () => ({ plugins: [tailwindcss()] }),
+  vite: () => ({
+    plugins: [tailwindcss()],
+    define: { __NODUS_ORIGIN__: JSON.stringify(hosted) },
+  }),
   manifest: ({ browser, mode }) => ({
     permissions:
       browser === "safari"
@@ -16,7 +25,7 @@ export default defineConfig({
             extension_pages:
               "script-src 'self'; object-src 'none';" +
               (mode === "production"
-                ? " connect-src ws://127.0.0.1:8787;"
+                ? ` connect-src ws://127.0.0.1:8787${hosted ? " " + hosted.replace("https:", "wss:") : ""};`
                 : ""),
           },
           browser_specific_settings: {

@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import type { SessionView } from "../session";
-import { keyFormat } from "../trust";
+import { hostedOrigin, keyFormat } from "../trust";
 import { panelControl } from "./panel";
 import "./style.css";
 
@@ -185,9 +185,9 @@ async function refreshRelay() {
     : labels.offline;
   if (agent) {
     get("#relay").textContent =
-      agent[1] +
+      (agent[1] ?? agent[3]) +
       " · " +
-      (agent[2] === "actions" ? "Reviewed actions" : "Read only");
+      ((agent[2] ?? agent[4]) === "actions" ? "Reviewed actions" : "Read only");
     get("#relayHelp").textContent = !relayEnabled
       ? "Disconnected"
       : relay === "online"
@@ -196,6 +196,8 @@ async function refreshRelay() {
   } else
     get("#relayHelp").textContent =
       "For a temporary session, run pnpm pair codex or pnpm pair claude, then connect.";
+  if (agent?.[3])
+    get("#relayHelp").textContent += " · Shared data via " + hostedOrigin;
   get("#relayHelp").hidden = !agent && !!relayEnabled;
   get("#retry").hidden =
     !relayEnabled || !["unverified", "retrying"].includes(String(relay));
@@ -225,6 +227,16 @@ get("#saveAgent").onclick = () =>
     const agentKey = input.value.trim();
     if (!keyFormat.test(agentKey))
       throw new Error("Paste the full key from setup:agent.");
+    if (agentKey.startsWith("nodus1-hosted-")) {
+      if (!hostedOrigin)
+        throw new Error("This build supports local agents only.");
+      if (
+        !confirm(
+          `Connect to ${hostedOrigin}? Shared page text, actions and results pass through this service. Only continue if you trust it.`,
+        )
+      )
+        return;
+    }
     input.value = "";
     await browser.storage.session.set({ relayEnabled: false });
     await browser.storage.local.set({ agentKey, autoConnect: true });
