@@ -12,9 +12,10 @@
 
 Nodus connects **Codex or Claude Code** to a tab you choose in your desktop browser through the Model Context Protocol (MCP). Ask your agent to read a page, compare search results or find a video. Switch tabs while it works, review an action when prompted, or take over for a login.
 
-[![Animated demo of boxing a YouTube tab, asking Codex for a recommendation and getting a video pick](docs/assets/nodus.gif)](docs/usage.md)
-
-_21-second illustrated demo based on a Firefox session. [Read the walkthrough](docs/usage.md) or [view the still storyboard](video/storyboard.jpg)._
+<div align="center">
+  <a href="docs/usage.md"><img src="docs/assets/nodus.gif" alt="Animated demo of boxing a YouTube tab, asking Codex for a recommendation and getting a video pick"></a>
+  <p><em>21-second illustrated demo based on a Firefox session. <a href="docs/usage.md">Read the walkthrough</a> or <a href="video/storyboard.jpg">view the still storyboard</a>.</em></p>
+</div>
 
 ## Quick start
 
