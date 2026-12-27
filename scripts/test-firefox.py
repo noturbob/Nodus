@@ -143,6 +143,27 @@ def run(root, fixture):
             else:
                 raise RuntimeError("Background consent not active")
             time.sleep(.3)
+            if os.environ.get("NODUS_STUDY") == "1":
+                # Local HTTP MCP -> relay -> background Firefox tab, no model.
+                samples = {"browser_snapshot": [], "browser_jump": [], "browser_scroll": []}
+
+                def measure(tool, **args):
+                    start = time.perf_counter()
+                    result = call(tool, **args)
+                    samples[tool].append((time.perf_counter() - start) * 1000)
+                    return result
+
+                for _ in range(20):
+                    top = measure("browser_snapshot")
+                    assert "[s2 h2] Details" in top
+                    measure("browser_jump", snapshotId=top.splitlines()[0].split()[1], ref="s2")
+                    bottom = measure("browser_snapshot")
+                    assert "Example" not in bottom and "Details" in bottom
+                    measure("browser_scroll", snapshotId=bottom.splitlines()[0].split()[1], pixels=-2000)
+                for tool, values in samples.items():
+                    values.sort()
+                    print(tool, len(values), "p50/p95 ms", round(values[len(values)//2-1],1),
+                          round(values[len(values)*95//100-1],1))
             text = call("browser_snapshot")
             assert "[s2 h2] Details" in text
             call("browser_jump",snapshotId=text.splitlines()[0].split()[1],ref="s2")
