@@ -26,6 +26,7 @@ type Request = {
   preview?: string;
   command?: Action;
   busy?: boolean;
+  remembered: boolean;
 };
 export function approvals() {
   let shared: { id: string; tab: number } | undefined;
@@ -119,6 +120,7 @@ export function approvals() {
       send: Request["send"],
       alive: () => boolean,
       command?: Action,
+      remembered = false,
     ) {
       await ready;
       const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
@@ -133,6 +135,7 @@ export function approvals() {
         id,
         tab: box,
         command,
+        remembered,
         expires: Date.now() + snapshotTimeout,
         send,
       };
@@ -227,7 +230,7 @@ export function approvals() {
       if (req.busy) throw new Error("Already executing.");
       if (action === "share" && req.preview && !req.command) {
         shared = { id: req.id, tab: req.tab };
-        activity.offer(req.tab, req.id);
+        activity.offer(req.tab, req.id, req.remembered);
         finish(req.preview);
         return;
       }

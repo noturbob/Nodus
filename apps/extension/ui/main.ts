@@ -43,9 +43,9 @@ document.body.insertAdjacentHTML(
 <p role="status" id="sessionNotice" hidden class="my-2 rounded-lg bg-amber-50 p-2 text-amber-950"></p>
 <p id="expires" class="text-xs text-slate-600"></p>
 <div id="setup" hidden class="mt-2">
-<label for="code">First 8 characters of the snapshot ID returned to your agent</label>
-<input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono">
-<p class="text-xs text-slate-700">Allow local token holders to read this page, including new text, and scroll without review for up to 30 minutes. Expires after 10 minutes idle.</p>
+<div id="codeEntry"><label for="code">First 8 characters of the snapshot ID returned to your agent</label>
+<input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono"></div>
+<p class="text-xs text-slate-700">Allow automatic reads of new text on this page and scrolling if enabled. Access ends on navigation, after 10 minutes idle or after 30 minutes total.</p>
 <button id="enable" class="secondary">Allow background reading</button>
 </div>
 <button id="pause" class="secondary" hidden>Pause</button>
@@ -277,6 +277,7 @@ const modes = {
   waiting: "Needs your help",
   completed: "Task complete",
 };
+let approvalId: string | undefined;
 function renderSession(view?: SessionView) {
   if (!view) return;
   get("#mode").textContent = modes[view.mode];
@@ -284,7 +285,9 @@ function renderSession(view?: SessionView) {
   notice.hidden = !view.notice;
   notice.textContent = view.notice ?? "";
 
-  if (view.mode !== "available") code.value = "";
+  approvalId = view.approvalId;
+  get("#codeEntry").hidden = !!approvalId;
+  if (approvalId || view.mode !== "available") code.value = "";
   get("#setup").hidden = view.mode !== "available";
   get("#pause").hidden = view.mode !== "running";
   get("#resume").hidden = view.mode !== "paused" && view.mode !== "waiting";
@@ -296,7 +299,7 @@ function renderSession(view?: SessionView) {
         : "View boxed tab";
   get("#resume").textContent =
     view.mode === "waiting" ? "Resume agent in manual mode" : "Resume";
-  const until = view.mode === "available" ? "Code expires" : "Access expires";
+  const until = view.mode === "available" ? "Offer expires" : "Access expires";
   get("#expires").textContent = view.until
     ? `${until} at ${new Date(view.until).toLocaleTimeString()}`
     : "";
@@ -315,7 +318,7 @@ for (const action of ["enable", "pause", "resume", "stop"]) {
       const result = await browser.runtime.sendMessage({
         action,
         id: box,
-        code: action === "enable" ? code.value : undefined,
+        code: action === "enable" ? (approvalId ?? code.value) : undefined,
       });
       if (result.error) throw new Error(result.error);
     });

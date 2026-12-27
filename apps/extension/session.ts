@@ -20,6 +20,7 @@ export type Grant = {
 type Hold = { tab: number; reason: Exclude<BoxSignal, "status"> };
 export type SessionView = {
   hold?: Hold;
+  approvalId?: string;
   mode: "manual" | "available" | "running" | "paused" | "waiting" | "completed";
   until: number;
   notice?: string;
@@ -41,7 +42,9 @@ export function session(
         ? "available"
         : "manual";
   }
-  let offer: { tab: number; id: string; until: number } | undefined;
+  let offer:
+    | { tab: number; id: string; until: number; approvalId?: string }
+    | undefined;
   let grant: Grant | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const events: SessionView["events"] = [];
@@ -55,6 +58,7 @@ export function session(
     if (until) timer = setTimeout(expire, Math.max(1, until - Date.now()));
     update({
       mode: mode(),
+      approvalId: offer?.approvalId,
       hold,
       until,
       notice: hold ? prompts[hold.reason] : notice,
@@ -76,7 +80,7 @@ export function session(
       );
     else if (offer && now >= offer.until) {
       offer = undefined;
-      publish("Setup code expired");
+      publish("Background offer expired");
     }
   }
   return {
@@ -108,8 +112,13 @@ export function session(
       events.length = 0;
       stop("Selection changed");
     },
-    offer(tab: number, id: string) {
-      offer = { tab, id, until: Date.now() + 2 * minute };
+    offer(tab: number, id: string, remembered = false) {
+      offer = {
+        tab,
+        id,
+        approvalId: remembered ? crypto.randomUUID() : undefined,
+        until: Date.now() + 2 * minute,
+      };
       publish("Snapshot shared");
     },
     withdraw() {
@@ -135,7 +144,9 @@ export function session(
         return;
       }
       if (action === "enable" && offer?.tab === tab) {
-        const match = offer.id.slice(0, 8) === code?.trim().toLowerCase();
+        const match = offer.approvalId
+          ? offer.approvalId === code
+          : offer.id.slice(0, 8) === code?.trim().toLowerCase();
         const anchor = offer.id;
         offer = undefined;
         if (!match) {

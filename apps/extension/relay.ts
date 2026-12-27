@@ -116,6 +116,8 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
               if (alive()) ws.send(`${data}:${text}`);
             },
             alive,
+            undefined,
+            !!key,
           );
           return;
         }

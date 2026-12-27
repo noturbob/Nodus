@@ -72,3 +72,34 @@ test("handoff revokes grants and completion stays locked until release", () => {
   s.reset();
   assert.equal(s.state, "manual");
 });
+
+test("remembered approvals are bound to one snapshot and tab", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  let view;
+  const s = session(
+    (v) => {
+      view = v;
+    },
+    () => {},
+  );
+  const snapshot = crypto.randomUUID();
+  s.offer(3, snapshot, true);
+  const first = view.approvalId;
+  assert.ok(first);
+  assert.equal(s.state, "manual");
+  assert.throws(() => s.control("enable", 4, first));
+  s.offer(3, crypto.randomUUID(), true);
+  assert.throws(() => s.control("enable", 3, first));
+  s.offer(3, snapshot, true);
+  assert.throws(() => s.control("enable", 3, snapshot.slice(0, 8)));
+  s.offer(3, snapshot, true);
+  const latest = view.approvalId;
+  s.control("enable", 3, latest);
+  assert.equal(s.current.anchor, snapshot);
+  assert.equal(view.approvalId, undefined);
+  s.stop("Disconnected");
+  assert.throws(() => s.control("enable", 3, latest));
+  s.offer(3, snapshot);
+  assert.equal(view.approvalId, undefined);
+  assert.throws(() => s.control("enable", 3, latest));
+});
