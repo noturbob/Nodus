@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { parseAction } from "@nodus/protocol";
+import { type BoxSignal, helpReasons, parseAction } from "@nodus/protocol";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Relay } from "./relay.ts";
@@ -44,6 +44,51 @@ export function registerMcp(
       token.length >= 32 &&
       req.headers.authorization === `Bearer ${token}`
     ) {
+      async function signal(value: BoxSignal, abort: AbortSignal) {
+        const state = await relay.request(
+          AbortSignal.any([abort, disconnected.signal]),
+          value,
+        );
+        return {
+          isError: !state || state === "blocked",
+          content: [
+            {
+              type: "text" as const,
+              text:
+                state ??
+                "Unavailable. Connect exactly one extension and finish pending requests.",
+            },
+          ],
+        };
+      }
+      server.registerTool(
+        "box_request_help",
+        {
+          description:
+            "Pause access and ask the user to handle a task in the boxed tab. Wait for the user to resume. Never ask for credentials or verification codes.",
+          inputSchema: z.strictObject({ reason: z.enum(helpReasons) }),
+        },
+        ({ reason }, extra) => signal(reason, extra.signal),
+      );
+      server.registerTool(
+        "box_status",
+        {
+          description:
+            "Check handoff state. Do not request page access while waiting, paused or completed. After resume, request a fresh snapshot.",
+          inputSchema: z.strictObject({}),
+          annotations: { readOnlyHint: true },
+        },
+        (_, extra) => signal("status", extra.signal),
+      );
+      server.registerTool(
+        "box_complete",
+        {
+          description:
+            "Report task completion, revoke access and notify the user. Only call after finishing the task.",
+          inputSchema: z.strictObject({}),
+        },
+        (_, extra) => signal("complete", extra.signal),
+      );
       if (actions) {
         const snapshotId = z.uuid();
         const ref = z.string().regex(/^e[1-9]\d{0,3}$/);
@@ -116,7 +161,7 @@ export function registerMcp(
                 content: [
                   {
                     type: "text",
-                    text: "Snapshot unavailable. Connect one browser, select a tab, and approve one request at a time in Nodus.",
+                    text: "Snapshot unavailable. Check box_status for a handoff before retrying. Connect one browser, select a tab, and approve one request at a time in Nodus.",
                   },
                 ],
               };

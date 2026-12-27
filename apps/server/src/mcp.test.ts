@@ -99,10 +99,29 @@ test("snapshot requires a bearer token and a matching one-shot response", {
     );
     const tools = (await client.listTools()).tools.map((x) => x.name);
     assert.equal(tools.includes("browser_snapshot"), auth === token);
+    for (const name of ["box_request_help", "box_status", "box_complete"])
+      assert.equal(tools.includes(name), auth === token);
     assert.equal(tools.includes("browser_click"), false);
     const read = () =>
       client.callTool({ name: "browser_snapshot", arguments: {} });
     if (auth === token) {
+      for (const [name, signal, state] of [
+        ["box_request_help", "captcha", "waiting"],
+        ["box_status", "status", "waiting"],
+        ["box_complete", "complete", "completed"],
+      ]) {
+        const frame = once(socket, "message");
+        const call = client.callTool({
+          name,
+          arguments: signal === "captcha" ? { reason: signal } : {},
+        });
+        const [prefix, id, kind] = String((await frame)[0]).split(":");
+        assert.equal(prefix, "box");
+        assert.equal(kind, signal);
+        socket.send(`snapshot:${id}:wrong`);
+        socket.send(`box-result:${id}:${state}`);
+        assert.deepEqual((await call).content, [{ type: "text", text: state }]);
+      }
       const incoming = once(socket, "message");
       const result = read();
       const frame = String((await incoming)[0]);

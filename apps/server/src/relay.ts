@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import {
   type Action,
   actionResult,
+  type BoxSignal,
   heartbeatMs,
+  signalReply,
   snapshotReply,
   snapshotTimeout,
   statusResponse,
@@ -22,10 +24,10 @@ export class Relay {
   private review?: {
     socket: WebSocket;
     id: string;
-    action: boolean;
+    kind: "action" | "snapshot" | "box";
     finish: (text?: string) => void;
   };
-  async request(signal: AbortSignal, action?: Action) {
+  async request(signal: AbortSignal, action?: Action | BoxSignal) {
     if (signal.aborted || this.clients.size !== 1 || this.review) return;
     const [socket] = this.clients;
     const id = randomUUID();
@@ -39,10 +41,16 @@ export class Relay {
       if (!text && socket.readyState === 1) socket.send(`cancel:${id}`);
       resolve(text);
     };
-    this.review = { socket, id, finish, action: !!action };
+    const kind =
+      typeof action === "string" ? "box" : action ? "action" : "snapshot";
+    this.review = { socket, id, finish, kind };
     signal.addEventListener("abort", cancel, { once: true });
     socket.send(
-      action ? `action:${id}:${JSON.stringify(action)}` : `snapshot:${id}`,
+      typeof action === "string"
+        ? `box:${id}:${action}`
+        : action
+          ? `action:${id}:${JSON.stringify(action)}`
+          : `snapshot:${id}`,
     );
     return promise;
   }
@@ -66,12 +74,13 @@ export class Relay {
         return;
       }
       const result = actionResult.exec(text);
-      const reply = result ?? snapshotReply.exec(text);
+      const box = signalReply.exec(text);
+      const reply = box ?? result ?? snapshotReply.exec(text);
       if (reply) {
         if (
           this.review?.socket === socket &&
           reply[1] === this.review.id &&
-          this.review.action === !!result
+          this.review.kind === (box ? "box" : result ? "action" : "snapshot")
         )
           this.review.finish(reply[2]);
         return;

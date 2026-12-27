@@ -60,3 +60,16 @@ export function parseAction(json: string): Action | undefined {
     return;
   }
 }
+
+export const helpReasons = [
+  "captcha",
+  "login",
+  "verification",
+  "payment",
+  "guidance",
+] as const;
+export type BoxSignal = (typeof helpReasons)[number] | "complete" | "status";
+export const signalFrame =
+  /^box:([a-f0-9-]{36}):(captcha|login|verification|payment|guidance|complete|status)$/;
+export const signalReply =
+  /^box-result:([a-f0-9-]{36}):(manual|running|waiting|paused|completed|blocked)$/;
