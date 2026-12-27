@@ -19,6 +19,10 @@ export function registerMcp(
     )
       return reply.code(403).send();
     const disconnected = new AbortController();
+    const paired = relay.pairing.access(req.headers.authorization);
+    const lifetime = paired
+      ? AbortSignal.any([paired, disconnected.signal])
+      : disconnected.signal;
     const server = new McpServer({ name: "nodus", version: "0.0.1" });
     server.registerTool(
       "browser_status",
@@ -40,13 +44,14 @@ export function registerMcp(
       },
     );
     if (
-      token &&
-      token.length >= 32 &&
-      req.headers.authorization === `Bearer ${token}`
+      paired ||
+      (token &&
+        token.length >= 32 &&
+        req.headers.authorization === `Bearer ${token}`)
     ) {
       async function signal(value: BoxSignal, abort: AbortSignal) {
         const state = await relay.request(
-          AbortSignal.any([abort, disconnected.signal]),
+          AbortSignal.any([abort, lifetime]),
           value,
         );
         return {
@@ -124,7 +129,7 @@ export function registerMcp(
               );
               const outcome = action
                 ? await relay.request(
-                    AbortSignal.any([extra.signal, disconnected.signal]),
+                    AbortSignal.any([extra.signal, lifetime]),
                     action,
                   )
                 : "blocked";
@@ -152,7 +157,7 @@ export function registerMcp(
         },
         async (_, extra) => {
           const text = await relay.request(
-            AbortSignal.any([extra.signal, disconnected.signal]),
+            AbortSignal.any([extra.signal, lifetime]),
           );
           return text
             ? { content: [{ type: "text" as const, text }] }

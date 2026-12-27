@@ -10,9 +10,15 @@ import {
   statusResponse,
 } from "@nodus/protocol";
 import type WebSocket from "ws";
+import { Pairing } from "./pairing.ts";
 
 export type Status = "offline" | "multiple" | "timeout" | "boxed" | "idle";
 export class Relay {
+  readonly pairing: Pairing;
+  constructor(legacy = false, actions = false) {
+    this.pairing = new Pairing(legacy, actions);
+  }
+
   private clients = new Set<WebSocket>();
   private pending?: {
     socket: WebSocket;
@@ -56,18 +62,24 @@ export class Relay {
   }
 
   attach(socket: WebSocket) {
+    this.pairing.reset();
     this.clients.add(socket);
     this.review?.finish();
     this.pending?.finish("multiple");
     const timer = setTimeout(() => socket.terminate(), heartbeatMs * 3);
     socket.on("close", () => {
       clearTimeout(timer);
+      this.pairing.reset();
       this.clients.delete(socket);
       if (this.review?.socket === socket) this.review.finish();
       if (this.pending?.socket === socket) this.pending.finish("offline");
     });
     socket.on("message", (frame, binary) => {
       const text = binary ? "" : frame.toString();
+      if (text.startsWith("pair:")) {
+        this.pairing.handle(socket, text, this.clients.size === 1);
+        return;
+      }
       if (text === "ping") {
         timer.refresh();
         socket.send("pong");
