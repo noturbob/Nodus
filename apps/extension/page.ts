@@ -14,13 +14,29 @@ export function page(
   limit: number,
   action: Action | null,
   execute: boolean,
+  background: { anchor: string; deadline: number } | null,
 ): string {
-  const state = globalThis as typeof globalThis & { nodusPage?: Page };
-  if (
-    !["http:", "https:"].includes(location.protocol) ||
-    document.visibilityState !== "visible"
-  )
-    return "";
+  const state = globalThis as typeof globalThis & {
+    nodusPage?: Page;
+    nodusAnchor?: { id: string; href: string };
+  };
+  if (!["http:", "https:"].includes(location.protocol)) return "";
+  if (background) {
+    if (
+      Date.now() >= background.deadline ||
+      state.nodusAnchor?.id !== background.anchor ||
+      state.nodusAnchor.href !== location.href ||
+      (action && action.kind !== "scroll")
+    )
+      return "";
+    if (
+      document.querySelector(
+        'input[type=password],input[autocomplete="one-time-code"],iframe[src*="captcha" i],iframe[src*="challenges.cloudflare.com"],[data-sitekey],input[autocomplete^="cc-"]',
+      )
+    )
+      return "";
+  } else if (document.visibilityState !== "visible") return "";
+  else if (!action) state.nodusAnchor = { id, href: location.href };
   function permitted(url: string) {
     try {
       const dest = new URL(url);

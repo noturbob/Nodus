@@ -33,6 +33,16 @@ export default defineBackground(() => {
     }
     enqueue(async () => {
       const { box } = await store.get("box");
+      if (["enable", "pause", "resume", "stop"].includes(msg.action)) {
+        if (typeof box !== "number" || msg.id !== box)
+          throw new Error("Tab selection changed.");
+        reads.control(msg.action, box, msg.code);
+        if (msg.action === "stop") {
+          await store.set({ relayEnabled: false });
+          await store.remove("box");
+        }
+        return;
+      }
       if (msg.action === "release") {
         if (box === msg.id) await store.remove("box");
         return;

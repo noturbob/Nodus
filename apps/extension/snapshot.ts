@@ -2,6 +2,7 @@ import type { Action } from "@nodus/protocol";
 import { snapshotLimit, snapshotTimeout } from "@nodus/protocol";
 import { browser } from "wxt/browser";
 import { page } from "./page";
+import { session } from "./session";
 
 type Request = {
   id: string;
@@ -18,18 +19,32 @@ export function approvals() {
   let timer: ReturnType<typeof setTimeout>;
   const store = browser.storage.session;
   const badge = (text: string) => void browser.action.setBadgeText({ text });
+  const activity = session(
+    (view) => {
+      void store.set({ session: view });
+      if (!current)
+        badge(
+          view.mode === "running" ? "ON" : view.mode === "paused" ? "II" : "",
+        );
+    },
+    () => {
+      shared = undefined;
+      finish();
+    },
+  );
   function finish(text = "") {
     const request = current;
     if (!request) return;
     current = undefined;
     clearTimeout(timer);
-    badge("");
+    badge(activity.current?.paused ? "II" : activity.current ? "ON" : "");
     void store.remove("readId");
     request.send(request.busy && !text ? "unknown" : text);
   }
   void store.remove("readId");
-  badge("");
+  activity.publish("Manual review");
   browser.tabs.onRemoved.addListener((id) => {
+    if (activity.tab === id) activity.stop("Page changed");
     if (shared?.tab === id) shared = undefined;
     if (current?.tab === id) finish();
   });
@@ -39,18 +54,25 @@ export function approvals() {
       change.url !== undefined ||
       change.discarded
     ) {
+      if (activity.tab === id) activity.stop("Page changed");
       if (shared?.tab === id) shared = undefined;
       if (current?.tab === id && !current.busy) finish();
     }
   });
   store.onChanged.addListener((change) => {
     if (change.box && change.box.oldValue !== change.box.newValue) {
-      shared = undefined;
-      finish();
+      activity.reset();
     }
   });
   return {
+    control(action: string, tab: number, code?: string) {
+      if (current && action !== "pause" && action !== "stop")
+        throw new Error("Finish the current request first.");
+      if (action === "stop") activity.stop("Stopped");
+      else activity.control(action, tab, code);
+    },
     cancel(id?: string) {
+      if (!id) activity.stop("Relay disconnected");
       if (!id) shared = undefined;
       if (!id || id === current?.id) finish();
     },
@@ -60,19 +82,63 @@ export function approvals() {
       alive: () => boolean,
       command?: Action,
     ) {
-      const { box } = await store.get("box");
+      const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
+      const grant = activity.current;
+      if (!relayEnabled || grant?.paused) return send("");
       if (!alive() || current || typeof box !== "number") return send("");
       if (command && (shared?.id !== command.snapshotId || shared.tab !== box))
         return send("");
+      activity.withdraw();
       shared = undefined;
-      current = {
+      const req: Request = {
         id,
         tab: box,
         command,
         expires: Date.now() + snapshotTimeout,
         send,
       };
+      current = req;
       timer = setTimeout(() => finish(), snapshotTimeout);
+      if (
+        grant &&
+        grant.tab === box &&
+        (!command || command.kind === "scroll")
+      ) {
+        req.busy = !!command;
+        try {
+          const [frame] = await browser.scripting.executeScript({
+            target: { tabId: box, frameIds: [0] },
+            func: page,
+            args: [
+              command?.snapshotId ?? id,
+              snapshotLimit,
+              command ?? null,
+              !!command,
+              {
+                anchor: grant.anchor,
+                deadline: Math.min(grant.until, grant.idle, req.expires),
+              },
+            ],
+          });
+          if (req !== current || grant !== activity.current || !alive()) return;
+          if (!frame?.result) {
+            activity.stop("Page unavailable or sensitive. Review manually.");
+            return;
+          }
+          if (!command) shared = { id, tab: box };
+          activity.record(
+            command ? "Scrolled" : "Snapshot shared automatically",
+          );
+          finish(command ? "done" : frame.result);
+        } catch {
+          if (req === current)
+            activity.stop("Access interrupted. Review manually.");
+        }
+        return;
+      }
+      activity.publish(
+        command ? "Review requested: " + command.kind : "Snapshot requested",
+      );
       badge("?");
       await store.set({ readId: command ? `action:${id}` : id });
     },
@@ -85,6 +151,7 @@ export function approvals() {
       )
         throw new Error("This request expired.");
       if (action === "deny") {
+        activity.publish("Request denied");
         finish();
         return;
       }
@@ -102,6 +169,7 @@ export function approvals() {
       if (req.busy) throw new Error("Already executing.");
       if (action === "share" && req.preview && !req.command) {
         shared = { id: req.id, tab: req.tab };
+        activity.offer(req.tab, req.id);
         finish(req.preview);
         return;
       }
@@ -118,6 +186,7 @@ export function approvals() {
             snapshotLimit,
             req.command ?? null,
             execute,
+            null,
           ],
         });
         if (current !== req) return;
@@ -128,6 +197,7 @@ export function approvals() {
           );
         }
         if (execute) {
+          activity.record("Approved " + req.command?.kind);
           finish("done");
           return;
         }

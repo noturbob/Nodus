@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test session.test.mjs",
     "build": "wxt build",
     "dev": "wxt",
     "typecheck": "wxt prepare && tsc --noEmit"
