@@ -1,9 +1,10 @@
 import type { BoxSignal } from "@nodus/protocol";
 
 const prompts = {
-  captcha: "Complete the CAPTCHA in the boxed tab.",
-  login: "Sign in directly on the website.",
-  verification: "Complete verification in the boxed tab.",
+  captcha: "Complete the CAPTCHA in the boxed tab. Return here to resume.",
+  login: "Sign in directly on the website. Keep passwords out of chat.",
+  verification:
+    "Complete verification in the boxed tab. Never send the code to the agent.",
   payment: "Review payment details yourself in the boxed tab.",
   guidance:
     "Your agent needs guidance. Check the boxed tab and your agent conversation.",

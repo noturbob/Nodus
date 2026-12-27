@@ -39,14 +39,23 @@ export function page(
       return "";
     if (
       document.querySelector(
-        'iframe[src*="captcha" i],iframe[src*="challenges.cloudflare.com"],[data-sitekey]',
+        'iframe[src*="captcha" i],iframe[src*="challenges.cloudflare.com"],iframe[title*="captcha" i],[data-sitekey],.cf-turnstile,.h-captcha',
       )
     )
       return "captcha";
     if (document.querySelector("input[type=password]")) return "login";
-    if (document.querySelector('input[autocomplete="one-time-code"]'))
+    if (
+      document.querySelector(
+        'input[autocomplete~="one-time-code" i],input[name="otp" i],input[name="verification_code" i]',
+      )
+    )
       return "verification";
-    if (document.querySelector('input[autocomplete^="cc-"]')) return "payment";
+    if (
+      document.querySelector(
+        'input[autocomplete*="cc-" i],iframe[src*="js.stripe.com" i]',
+      )
+    )
+      return "payment";
   } else if (document.visibilityState !== "visible") return "";
   else if (!action) state.nodusAnchor = { id, href: location.href };
   function permitted(url: string) {

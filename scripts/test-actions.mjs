@@ -207,6 +207,25 @@ try {
     assert.equal(await state(), "manual");
     await tab.locator("input[type=password]").evaluate((el) => el.remove());
     await enable();
+    for (const [autocomplete, notice] of [
+      ["section-login one-time-code", /Complete verification/],
+      ["billing cc-number", /Review payment/],
+    ]) {
+      await tab.evaluate(
+        (value) =>
+          document.querySelector("input").setAttribute("autocomplete", value),
+        autocomplete,
+      );
+      assert.equal((await read()).isError, true);
+      await panel.getByText(notice).waitFor();
+      assert.equal(await state(), "waiting");
+      await click("resume");
+      await panel.getByText("Manual review", { exact: true }).waitFor();
+      await tab.evaluate(() =>
+        document.querySelector("input").removeAttribute("autocomplete"),
+      );
+      await enable();
+    }
     const auto = await read();
     assert.match(auto.content[0].text, /Example/);
     const snapshotId = auto.content[0].text.split("\n")[0].split(" ")[1];
