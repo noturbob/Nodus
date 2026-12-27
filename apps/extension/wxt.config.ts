@@ -40,7 +40,7 @@ export default defineConfig({
         ? {}
         : { minimum_chrome_version: "116" }),
     name: "Nodus",
-    version: "0.0.2",
+    version: "0.1.0",
     description: "Connect AI agents to a browser tab you choose.",
   }),
   hooks: {

@@ -177,6 +177,11 @@ async function refreshRelay() {
       : relay === "unverified"
         ? "Check key"
         : "Connecting";
+  if (hostedOrigin)
+    get("#remember p").textContent =
+      "Use a local setup key or create a device key at " +
+      hostedOrigin +
+      ". Shared data for hosted agents passes through this service.";
   const agent = keyFormat.exec(String(agentKey));
   get("#remember").hidden = !!agent;
   get("#forget").hidden = !agent;
@@ -196,6 +201,8 @@ async function refreshRelay() {
   } else
     get("#relayHelp").textContent =
       "For a temporary session, run pnpm pair codex or pnpm pair claude, then connect.";
+  if (agent?.[3] && relayEnabled && relay !== "online")
+    get("#relayHelp").textContent = "Waiting for hosted relay";
   if (agent?.[3])
     get("#relayHelp").textContent += " · Shared data via " + hostedOrigin;
   get("#relayHelp").hidden = !agent && !!relayEnabled;

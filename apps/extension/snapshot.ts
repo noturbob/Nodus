@@ -4,6 +4,7 @@ import { browser } from "wxt/browser";
 import { alerts } from "./alerts";
 import { page } from "./page";
 import { type SessionView, session } from "./session";
+import { hostedOrigin } from "./trust";
 
 function scripting() {
   const fallback = (globalThis as { chrome?: typeof browser }).chrome;
@@ -176,6 +177,7 @@ export function approvals() {
                 anchor: grant.anchor,
                 deadline: Math.min(grant.until, grant.idle, req.expires),
               },
+              hostedOrigin,
             ],
           });
           if (req !== current || grant !== activity.current || !alive()) return;
@@ -276,6 +278,7 @@ export function approvals() {
             req.command ?? null,
             execute,
             null,
+            hostedOrigin,
           ],
         });
         if (current !== req) return;

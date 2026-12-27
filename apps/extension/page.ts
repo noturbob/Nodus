@@ -20,12 +20,17 @@ export function page(
   action: Action | null,
   execute: boolean,
   background: { anchor: string; deadline: number } | null,
+  privateOrigin: string,
 ): string {
   const state = globalThis as typeof globalThis & {
     nodusPage?: Page;
     nodusAnchor?: { id: string; href: string };
   };
-  if (!["http:", "https:"].includes(location.protocol)) return "";
+  if (
+    location.origin === privateOrigin ||
+    !["http:", "https:"].includes(location.protocol)
+  )
+    return "";
   if (background) {
     if (
       Date.now() >= background.deadline ||

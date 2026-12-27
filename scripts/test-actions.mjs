@@ -15,7 +15,10 @@ try {
   // Headless Chrome cannot grant activeTab through a physical toolbar click.
   const file = join(path, "manifest.json");
   const manifest = JSON.parse(await readFile(file, "utf8"));
-  manifest.host_permissions = ["http://127.0.0.1/*"];
+  manifest.host_permissions = [
+    "http://127.0.0.1/*",
+    "https://www.google.com/*",
+  ];
   await writeFile(file, JSON.stringify(manifest));
   const worker = join(path, "background.js");
   await writeFile(
@@ -176,6 +179,39 @@ try {
       if (kind === "scroll") assert(await tab.evaluate(() => scrollY > 0));
     }
     await tab.waitForURL("**/next");
+    await tab.route("https://www.google.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Search fixture</h1><a target='_blank' href='https://example.org/'>A result</a>",
+      }),
+    );
+    await tab.route("https://example.org/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Destination</h1>" }),
+    );
+    await tab.goto("https://www.google.com/");
+    const query = "shoes & bags #1";
+    const start = (await review(read())).content[0].text
+      .split("\n")[0]
+      .split(" ")[1];
+    await panel.fill("#code", start.slice(0, 8));
+    await panel.fill("#query", query);
+    await panel.click("#enable");
+    await panel.waitForSelector("#pause");
+    await popup.bringToFront();
+    await read("browser_search", { snapshotId: start, query });
+    await tab.waitForURL("**/search?*");
+    assert.equal(new URL(tab.url()).searchParams.get("q"), query);
+    await panel.getByText("Manual review", { exact: true }).waitFor();
+    await tab.bringToFront();
+    const results = (await review(read())).content[0].text
+      .split("\n")[0]
+      .split(" ")[1];
+    const pages = ctx.pages().length;
+    await review(read("browser_click", { snapshotId: results, ref: "e1" }));
+    await tab.waitForURL("https://example.org/");
+    assert.equal(ctx.pages().length, pages);
+    console.log("Intercepted Google query and same-tab external result passed");
+    await tab.goto("http://127.0.0.1:19890/next");
     async function enable() {
       await tab.bringToFront();
       const id = await snap();

@@ -1,8 +1,10 @@
 # Nodus
 
-Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
+Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP.
 
-**Batch 10** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
+**Batch 20 pilot** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
+
+See [hosted setup](docs/hosted.md), [privacy](docs/privacy.md) and [release checks](docs/release.md). Local mode is the default. Hosted connections require a configured operator and a separately built extension.
 
 ## Local setup
 
@@ -119,17 +121,18 @@ Only use this preview on a trusted computer. The token gates the MCP tool, but t
 
 ## Enable reviewed actions
 
-Use the pairing launcher with `--actions`. For manual token mode, follow the Codex setup above, replacing the server start line with `NODUS_ALLOW_ACTIONS=1 node apps/server/dist/index.js &`. Start a fresh client session for tool discovery. Leave this variable unset to keep the server read-only.
+Use remembered setup or the pairing launcher with `--actions`. For manual token mode, follow the Codex setup above, replacing the server start line with `NODUS_ALLOW_ACTIONS=1 node apps/server/dist/index.js &`. Start a fresh client session for tool discovery. Leave this variable unset to keep the server read-only.
 
 1. Open a harmless test page in the foreground, box it, and share a snapshot. A snapshot includes a `snapshotId` and references such as `[e1 textbox] Query`.
 2. Ask the agent to perform one action. Open Nodus on the boxed page and choose **Review action**. Check the displayed site, target and any proposed text before selecting **Approve once** or **Deny**.
 3. Share another snapshot before the next request. Each accepted request consumes the previous snapshot even if you decline it. If an outcome is uncertain, inspect the page before retrying.
 
-All five tools take the latest `snapshotId`.
+All six tools take the latest `snapshotId`.
 
 - `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation. Listed external HTTPS links require destination review. Open Nodus on the new page and approve a fresh snapshot to continue.
 - `browser_fill` takes a `ref` and a `value` of up to 1,000 characters. It replaces ordinary text or search input content and fires an input event.
 - `browser_jump` scrolls to a listed heading such as `[s2 h2] Details` or a control such as `[e3 button] Continue`. Pass the current `snapshotId` and `ref` (for example `s2`). This does not click, focus or follow the target. Take a fresh snapshot after each jump.
+- `browser_search` takes a public `query` on HTTPS google.com or www.google.com. Under **Optional access**, enter an exact one-time query before enabling background reading to preapprove that search. Otherwise review the terms individually. Results need fresh review.
 - `browser_scroll` takes signed `pixels` up to 2,000 in either direction.
 - `browser_navigate` takes an absolute HTTP or HTTPS `url` on the current origin.
 

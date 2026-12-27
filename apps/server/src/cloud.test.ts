@@ -54,8 +54,36 @@ test("hosted requests isolate accounts, devices, scopes and clients", {
   await ready;
   assert.equal(site.device("alice")?.online, true);
   assert.equal(site.device("bob"), null);
+  const request = () =>
+    app
+      .inject({
+        method: "POST",
+        url: "/mcp",
+        headers: {
+          host: "relay.test",
+          authorization: "Bearer read",
+          accept: "application/json, text/event-stream",
+        },
+        payload: {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "browser_snapshot", arguments: {} },
+        },
+      })
+      .then((res) => res.json().result);
+  const received = once(ws, "message");
+  const reading = request();
+  const [snapshot] = await received;
+  assert.match(String(snapshot), /^snapshot:/);
+  ws.send(String(snapshot) + ":fixture text");
+  assert.equal((await reading).content[0].text, "fixture text");
+  const incoming = once(ws, "message");
+  const interrupted = request();
+  await incoming;
   const closed = once(ws, "close");
   site.revoke("alice");
   await closed;
+  assert.equal((await interrupted).isError, true);
   assert.equal((await call("write")).statusCode, 403);
 });

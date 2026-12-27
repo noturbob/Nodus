@@ -19,3 +19,5 @@ jobs:
       - run: node scripts/check-browsers.mjs
       - run: pnpm exec playwright-core install --with-deps --no-shell chromium
       - run: node scripts/test-actions.mjs
+      - run: node scripts/test-dashboard.mjs
+      - run: python3 scripts/package-release.py

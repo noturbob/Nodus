@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -42,7 +42,9 @@ if (mode === "setup") {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(1);
   const key = prefix + randomBytes(32).toString("hex");
-  writeFileSync(path, key, { mode: 0o600 });
+  const temp = path + "." + randomBytes(12).toString("hex");
+  writeFileSync(temp, key, { mode: 0o600, flag: "wx" });
+  renameSync(temp, path);
   console.log(
     "Paste this private key once into Nodus → Remember agent. Keep it out of chat. Restart your agent.\n",
     key,

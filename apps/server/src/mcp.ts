@@ -59,12 +59,12 @@ export function makeMcp(
   authorized: boolean,
   actions: boolean,
 ) {
-  const server = new McpServer({ name: "nodus", version: "0.0.1" });
+  const server = new McpServer({ name: "nodus", version: "0.1.0" });
   server.registerTool(
     "browser_status",
     {
       description:
-        "Check the local Nodus extension. idle means no tab selected, boxed means one tab selected. If multiple browsers are connected, disconnect all but one.",
+        "Check the connected Nodus extension. idle means no tab selected, boxed means one tab selected. If multiple browsers are connected, disconnect all but one.",
       inputSchema: {},
       outputSchema: {
         status: z.enum(["offline", "idle", "boxed", "multiple", "timeout"]),

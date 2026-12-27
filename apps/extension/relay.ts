@@ -111,7 +111,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
           const send = (text: string) => {
             if (alive()) ws.send(`result:${frame[1]}:${text || "blocked"}`);
           };
-          if (!command) return send("");
+          if (!command || key.includes("-read-")) return send("");
           void reads.begin(frame[1], send, alive, command);
           return;
         }
