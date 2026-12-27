@@ -9,6 +9,7 @@
     "src/status.ts",
     "src/pair.ts",
     "src/agent.ts",
-    "src/cloud.ts"
+    "src/cloud.ts",
+    "src/accounts.ts"
   ]
 }

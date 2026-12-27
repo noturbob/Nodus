@@ -1,0 +1,59 @@
+@import "tailwindcss";
+body {
+  font: 16px / 1.55 system-ui;
+  background: #f5f6ef;
+  color: #133c32;
+}
+header {
+  border-bottom: 1px solid #cfdad3;
+}
+button,
+.connect {
+  cursor: pointer;
+  color: white;
+  background: #11614e;
+  border-radius: 10px;
+  padding: 11px 18px;
+  font-weight: 600;
+  display: inline-block;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+button:hover,
+.connect:hover {
+  background: #133c32;
+}
+button.quiet {
+  background: none;
+  color: #11614e;
+  text-decoration: underline;
+}
+button.danger {
+  background: #993c29;
+}
+input:not([type="checkbox"]),
+select {
+  display: block;
+  margin: 5px 0 16px;
+  width: 100%;
+  border: 1px solid #abbdb3;
+  border-radius: 9px;
+  padding: 10px;
+  background: white;
+}
+input[type="checkbox"] {
+  accent-color: #11614e;
+  width: 18px;
+  height: 18px;
+}
+:focus-visible {
+  outline: 3px solid #bc641c;
+  outline-offset: 3px;
+}
+.diagram {
+  background-color: #d6ece1;
+  background-image: radial-gradient(#93b7a6 0.8px, transparent 0.8px);
+  background-size: 12px 12px;
+}
