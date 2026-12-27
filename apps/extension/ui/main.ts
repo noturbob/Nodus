@@ -24,8 +24,6 @@ document.body.insertAdjacentHTML(
 <h1 class="text-2xl font-semibold tracking-tight"></h1>
 <p id="hint" class="mt-1 mb-5 text-sm text-slate-600"></p>
 <form hidden>
-<label class="text-sm font-medium" for="site">Starting website</label>
-<input class="mt-2 mb-3 w-full rounded-lg border border-slate-300 p-3" type="url" id="site" placeholder="https://example.com" required pattern="https?://.+" autocomplete="off">
 <button>Open new boxed tab</button>
 <button type="button" class="secondary" id="current">Box this tab</button>
 </form>
@@ -63,7 +61,7 @@ function render(id?: number) {
   get("h1").textContent = selected ? "One tab selected" : "Boxed Mode";
   get("#hint").textContent = selected
     ? "Switch tabs freely. Releasing the tab leaves it open."
-    : "Choose the current tab or open a website in a new background tab.";
+    : "New boxes open google.com in the background.";
   document.body.classList.toggle("selected", selected);
 }
 function run(job: () => Promise<void>) {
@@ -78,10 +76,8 @@ async function send(action: string) {
     action,
     id: action === "release" ? box : tab?.id,
     windowId: tab?.windowId,
-    url: get<HTMLInputElement>("#site").value,
   });
   if (result.error) throw new Error(result.error);
-  form.reset();
 }
 form.onsubmit = (e) => {
   e.preventDefault();

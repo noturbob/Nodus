@@ -35,7 +35,7 @@ Use `pnpm dev:firefox`, `pnpm dev:chrome` or `pnpm dev:edge` for development. `p
 
 ## Try Boxed Mode locally
 
-1. Open the popup on a website. Choose **Box this tab** or enter an HTTPS address and select **Open new boxed tab**. The new tab opens in the background.
+1. Open the popup on a website. Choose **Box this tab** or select **Open new boxed tab**. The new tab opens google.com in the background.
 2. Open the side panel and switch tabs. **View boxed tab** returns you to the selection.
 3. **Release tab** clears the selection and keeps the page open. Closing the selected tab clears it too.
 

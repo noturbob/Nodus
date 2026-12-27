@@ -31,16 +31,9 @@ export default defineBackground(() => {
       if (box !== undefined) throw new Error("A tab is already selected.");
       let id: number | undefined;
       if (msg.action === "new") {
-        const url = new URL(msg.url);
-        if (
-          !["http:", "https:"].includes(url.protocol) ||
-          url.username ||
-          url.password
-        )
-          throw new Error("Use an HTTP or HTTPS address without credentials.");
         id = (
           await browser.tabs.create({
-            url: url.href,
+            url: "https://google.com/",
             active: false,
             windowId: msg.windowId,
           })
