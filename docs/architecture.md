@@ -39,3 +39,11 @@ Only the extension's own UI can trigger a preview. The background context checks
 The bearer token and the server's NODUS_ALLOW_ACTIONS opt-in control MCP discovery. The extension independently validates the command and requires a foreground review followed by an explicit approval. Its loopback connection still assumes a trusted machine. There is no unattended action mode.
 
 A shared snapshot grants one attempt against its bound tab. The isolated top frame holds element references and rechecks the page URL, base URL, node identity, eligibility, markup and label at execution. Releasing the box, detected navigation, connection loss or a new request invalidates the grant. An action result reports dispatch, never a guarantee that the site completed the operation. Interrupted requests must not be replayed automatically.
+
+## Batch 06 background reading
+
+An explicit local opt-in after a manually shared snapshot binds an in-memory grant to the tab, the isolated document marker, the exact URL and the current connection. The snapshot ID prefix is a confirmation step, not proof of agent identity. All holders of the local bearer token share this authority.
+
+Only snapshot and scroll calls can use the background path. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. Navigation, disconnect or worker restart drops the grant. An interrupted action is never automatically replayed.
+
+The UI receives a session-storage projection with mode, deadline, notices and bounded event metadata. Only the worker holds the grant. Neither the popup nor the side panel can restore it from storage.

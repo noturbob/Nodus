@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 05** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots and opt-in actions. See the [architecture and roadmap](docs/architecture.md).
+**Batch 06** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots and opt-in actions. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -45,7 +45,7 @@ The extension remembers one tab ID in session storage. It uses `activeTab` and `
 
 Start the server on the default port and select **Connect** in the popup. The side panel should also show **Local relay connected**. Stop the server to see the retry state, then restart it. **Disconnect** cancels retries without releasing the selected tab. The opt-in resets when Chrome restarts.
 
-The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. The relay exchanges a protocol version, heartbeats, request IDs and selection status. Only approved snapshots include page text. The extension never sends tab IDs or the MCP bearer token. Relay connectivity is separate from agent authorization.
+The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. The relay exchanges a protocol version, heartbeats, request IDs and selection status. Page text crosses the relay only after one-time approval or during an enabled background session. The extension never sends tab IDs or the MCP bearer token. Relay connectivity is separate from agent authorization.
 
 ## Check status over MCP
 
@@ -100,7 +100,18 @@ All four tools take the latest `snapshotId`.
 - `browser_scroll` takes signed `pixels` up to 2,000 in either direction.
 - `browser_navigate` takes an absolute HTTP or HTTPS `url` on the current origin.
 
-Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. This local preview requires foreground approval and does not enforce a network sandbox.
+Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. Clicks, typing and navigation require foreground approval. The extension does not enforce a network sandbox.
+
+## Run a background session
+
+1. Use the authenticated setup above. For scrolling, enable actions too. Box a normal webpage, keep it in the foreground and ask your agent to call `browser_snapshot` once, show the first eight characters of the returned `snapshotId`, and wait.
+2. Preview the text in Nodus and choose **Share once**. Within two minutes, enter those eight characters under **Optional access** and choose **Allow background reading**. A mismatch or new request invalidates the code.
+3. Switch to another tab. Ask the agent to read or scroll the boxed document. The agent must continue calling MCP tools. Nodus does not run a separate agent loop. Every scroll requires a fresh snapshot.
+4. Use **Pause** to cancel pending requests and block further reads and actions. **Resume** allows fresh requests. **Stop & disconnect** releases the box and disconnects the relay without closing your tab. Already dispatched actions cannot be undone.
+
+**Privacy:** The code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
+
+The grant ends after 30 minutes or 10 minutes idle, whichever comes first. Reloads, detected navigation, disconnects, extension restarts and tab closure revoke it. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
 
 ### Browser regression test
 

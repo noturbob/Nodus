@@ -138,6 +138,66 @@ try {
       if (kind === "scroll") assert(await tab.evaluate(() => scrollY > 0));
     }
     await tab.waitForURL("**/next");
+    async function enable() {
+      await tab.bringToFront();
+      const id = await snap();
+      await panel.fill("#code", id.slice(0, 8));
+      await panel.click("#enable");
+      await panel.waitForSelector("#pause");
+      await popup.bringToFront();
+    }
+    await enable();
+    assert.equal(
+      (await read()).isError,
+      true,
+      "password field blocks automatic sharing",
+    );
+    await panel.getByText("Manual review", { exact: true }).waitFor();
+    await tab.locator("input[type=password]").evaluate((el) => el.remove());
+    await enable();
+    const auto = await read();
+    assert.match(auto.content[0].text, /Example/);
+    const snapshotId = auto.content[0].text.split("\n")[0].split(" ")[1];
+    const scroll = await read("browser_scroll", { snapshotId, pixels: 200 });
+    assert.equal(scroll.isError, false);
+    assert.equal(await tab.evaluate(() => scrollY), 200);
+    assert.equal(
+      await sw.evaluate(async () => {
+        const { box } = await chrome.storage.session.get("box");
+        return (await chrome.tabs.get(box)).active;
+      }),
+      false,
+    );
+    const next = await read();
+    const pending = read("browser_click", {
+      snapshotId: next.content[0].text.split("\n")[0].split(" ")[1],
+      ref: "e2",
+    });
+    await panel.waitForSelector("#preview");
+    await click("pause");
+    assert.equal((await pending).isError, true);
+    assert.equal((await read()).isError, true);
+    await click("resume");
+    await panel.waitForSelector("#pause");
+    assert.match((await read()).content[0].text, /Continue/);
+    await tab.reload();
+    await panel.getByText("Manual review", { exact: true }).waitFor();
+    const manual = read();
+    await panel.waitForSelector("#deny");
+    await click("deny");
+    assert.equal((await manual).isError, true);
+    await tab.locator("input[type=password]").evaluate((el) => el.remove());
+    await tab.evaluate(() => scrollTo(0, 0));
+    await enable();
+    assert.match((await read()).content[0].text, /Example/);
+    await click("stop");
+    await panel.waitForSelector("form");
+    await panel.getByText("Local relay offline").waitFor();
+    assert.equal(tab.isClosed(), false);
+    assert.equal((await read()).isError, true);
+    console.log(
+      "Background reading, scrolling, sensitive page blocking, pause, resume, navigation and stop passed",
+    );
   } finally {
     await ctx.close();
   }
