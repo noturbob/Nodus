@@ -7,6 +7,8 @@
   },
   "scripts": {
     "pair": "node apps/server/src/pair.ts",
+    "hosted": "node apps/server/src/hosted.ts",
+    "dashboard": "pnpm --filter @nodus/dashboard start",
     "setup:agent": "node apps/server/src/agent.ts setup",
     "test:browser": "pnpm build:chrome && node scripts/test-actions.mjs",
     "mcp:status": "node apps/server/src/status.ts",

@@ -6,6 +6,8 @@
       "outputs": ["dist/**", ".output/chrome-mv3/**"]
     },
     "typecheck": {},
+    "@nodus/dashboard#typecheck": { "dependsOn": ["build"] },
+    "@nodus/dashboard#build": { "outputs": [".next/**", "!.next/cache/**"] },
     "test": {}
   }
 }

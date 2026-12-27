@@ -27,6 +27,7 @@ export function cloud(
   origin: string,
   file: string,
   verify: (token: string) => Promise<Identity>,
+  issuer = "",
 ) {
   if (
     new URL(origin).protocol !== "https:" ||
@@ -37,6 +38,21 @@ export function cloud(
   db.exec(
     "CREATE TABLE IF NOT EXISTS device (subject TEXT PRIMARY KEY, id TEXT UNIQUE, client TEXT, key TEXT, name TEXT, created INTEGER)",
   );
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS deployment (id INTEGER PRIMARY KEY, origin TEXT, issuer TEXT)",
+  );
+  db.prepare("INSERT OR IGNORE INTO deployment VALUES(1,?,?)").run(
+    origin,
+    issuer,
+  );
+  if (
+    !db
+      .prepare("SELECT id FROM deployment WHERE id=1 AND origin=? AND issuer=?")
+      .get(origin, issuer)
+  ) {
+    db.close();
+    throw new Error("Database belongs to a different deployment");
+  }
   const active = new Map<string, Relay>();
   const app = Fastify({ bodyLimit: 65536 });
   function get(subject: string) {
