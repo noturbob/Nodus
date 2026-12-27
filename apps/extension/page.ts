@@ -26,7 +26,10 @@ export function page(
       Date.now() >= background.deadline ||
       state.nodusAnchor?.id !== background.anchor ||
       state.nodusAnchor.href !== location.href ||
-      (action && action.kind !== "scroll" && action.kind !== "jump")
+      (action &&
+        action.kind !== "scroll" &&
+        action.kind !== "jump" &&
+        action.kind !== "search")
     )
       return "";
     if (
@@ -132,6 +135,18 @@ export function page(
     )
       return "";
     if (execute) delete state.nodusPage;
+    if (action.kind === "search") {
+      if (
+        !["https://google.com", "https://www.google.com"].includes(
+          location.origin,
+        )
+      )
+        return "";
+      const dest = new URL("https://www.google.com/search");
+      dest.searchParams.set("q", action.query);
+      if (execute) location.assign(dest.href);
+      return "Send this search to Google: " + JSON.stringify(action.query);
+    }
     if (action.kind === "navigate") {
       const dest = permitted(action.url);
       if (!dest) return "";

@@ -43,7 +43,7 @@ export default defineBackground(() => {
       if (["enable", "pause", "resume", "stop"].includes(msg.action)) {
         if (typeof box !== "number" || msg.id !== box)
           throw new Error("Tab selection changed.");
-        reads.control(msg.action, box, msg.code);
+        reads.control(msg.action, box, msg.code, msg.query);
         if (msg.action === "stop") {
           await browser.storage.local.set({ autoConnect: false });
           await store.set({ relayEnabled: false });

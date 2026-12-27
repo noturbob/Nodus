@@ -66,6 +66,6 @@ if(!token||args.includes(token)||!args.includes("NODUS_SESSION_TOKEN")||!args.in
     assert.equal(JSON.parse((await next()).slice(5)).state, "idle");
     assert.equal((await done)[0], 0);
     assert.ok(output.includes(request.confirmation));
-    assert.match(output, /10 tools/);
+    assert.match(output, /11 tools/);
     assert.doesNotMatch(output, /[A-Za-z0-9_-]{43}/);
   });

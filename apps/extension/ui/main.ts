@@ -46,6 +46,7 @@ document.body.insertAdjacentHTML(
 <div id="codeEntry"><label for="code">First 8 characters of the snapshot ID returned to your agent</label>
 <input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono"></div>
 <p class="text-xs text-slate-700">Allow automatic reads of new text on this page and scrolling by distance or to a listed target if enabled. Access ends on navigation, after 10 minutes idle or after 30 minutes total.</p>
+<label class="block my-2">Optional one-time Google search<input id="query" class="w-full rounded-lg border p-2" autocomplete="off" maxlength="256" placeholder="Exact public search terms"></label>
 <button id="enable" class="secondary">Allow background reading</button>
 </div>
 <button id="pause" class="secondary" hidden>Pause</button>
@@ -285,6 +286,7 @@ function renderSession(view?: SessionView) {
   notice.hidden = !view.notice;
   notice.textContent = view.notice ?? "";
 
+  if (view.mode !== "available") get<HTMLInputElement>("#query").value = "";
   approvalId = view.approvalId;
   get("#codeEntry").hidden = !!approvalId;
   if (approvalId || view.mode !== "available") code.value = "";
@@ -318,6 +320,10 @@ for (const action of ["enable", "pause", "resume", "stop"]) {
       const result = await browser.runtime.sendMessage({
         action,
         id: box,
+        query:
+          action === "enable"
+            ? get<HTMLInputElement>("#query").value
+            : undefined,
         code: action === "enable" ? (approvalId ?? code.value) : undefined,
       });
       if (result.error) throw new Error(result.error);

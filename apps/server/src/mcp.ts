@@ -129,6 +129,10 @@ export function makeMcp(
       const snapshotId = z.uuid();
       const ref = z.string().regex(/^e[1-9]\d{0,3}$/);
       const inputs = {
+        search: z.strictObject({
+          snapshotId,
+          query: z.string().trim().min(1).max(256),
+        }),
         jump: z.strictObject({
           snapshotId,
           ref: z.string().regex(/^[es][1-9]\d{0,3}$/),
@@ -150,9 +154,11 @@ export function makeMcp(
           `browser_${kind}`,
           {
             description:
-              kind === "jump"
-                ? "Scroll the boxed page to a heading (s ref) or control (e ref) from the latest snapshot without clicking or focusing it. Automatic with background consent. Request a fresh snapshot afterward."
-                : `Request one ${kind} in the boxed tab using the latest shared snapshot. Use listed refs only, ordinary text fields, non-submit controls and same-origin URLs. Only scrolling and jumping may run automatically with background consent. Other actions require review. Scroll by signed pixels. Refresh after each action. Never retry automatically.`,
+              kind === "search"
+                ? "Search Google in the boxed Google tab using the latest snapshot. Send only user-approved public search terms. Requires review unless the user preapproved this exact query. Wait for navigation and request a new snapshot."
+                : kind === "jump"
+                  ? "Scroll the boxed page to a heading (s ref) or control (e ref) from the latest snapshot without clicking or focusing it. Automatic with background consent. Request a fresh snapshot afterward."
+                  : `Request one ${kind} in the boxed tab using the latest shared snapshot. Use listed refs only, ordinary text fields, non-submit controls and same-origin URLs. Only scrolling and jumping may run automatically with background consent. Other actions require review. Scroll by signed pixels. Refresh after each action. Never retry automatically.`,
             inputSchema,
             annotations: {
               readOnlyHint: false,

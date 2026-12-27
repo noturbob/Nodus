@@ -116,11 +116,11 @@ export function approvals() {
       if (signal !== "status") activity.signal(box, signal);
       return activity.state;
     },
-    control(action: string, tab: number, code?: string) {
+    control(action: string, tab: number, code?: string, query?: string) {
       if (current && action !== "pause" && action !== "stop")
         throw new Error("Finish the current request first.");
       if (action === "stop") activity.stop("Stopped");
-      else activity.control(action, tab, code);
+      else activity.control(action, tab, code, query);
     },
     cancel(id?: string) {
       if (!id) activity.stop("Relay disconnected");
@@ -156,8 +156,12 @@ export function approvals() {
       if (
         grant &&
         grant.tab === box &&
-        (!command || command.kind === "scroll" || command.kind === "jump")
+        (!command ||
+          command.kind === "scroll" ||
+          command.kind === "jump" ||
+          (command.kind === "search" && grant.query === command.query))
       ) {
+        if (command?.kind === "search") grant.query = undefined;
         req.busy = !!command;
         try {
           const [frame] = await scripting().executeScript({
@@ -201,11 +205,13 @@ export function approvals() {
           }
           if (!command) shared = { id, tab: box };
           activity.record(
-            command?.kind === "jump"
-              ? "Jumped to target"
-              : command
-                ? "Scrolled"
-                : "Snapshot shared automatically",
+            command?.kind === "search"
+              ? "Google search dispatched"
+              : command?.kind === "jump"
+                ? "Jumped to target"
+                : command
+                  ? "Scrolled"
+                  : "Snapshot shared automatically",
           );
           finish(command ? "done" : frame.result);
         } catch {

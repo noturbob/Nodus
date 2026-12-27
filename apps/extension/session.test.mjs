@@ -103,3 +103,19 @@ test("remembered approvals are bound to one snapshot and tab", (t) => {
   assert.equal(view.approvalId, undefined);
   assert.throws(() => s.control("enable", 3, latest));
 });
+
+test("Google search permission stays with its grant", () => {
+  let view;
+  const s = session(
+    (v) => {
+      view = v;
+    },
+    () => {},
+  );
+  s.offer(1, crypto.randomUUID(), true);
+  s.control("enable", 1, view.approvalId, "public search");
+  assert.equal(s.current.query, "public search");
+  assert(!JSON.stringify(view).includes("public search"));
+  s.stop("Page changed");
+  assert.equal(s.current, undefined);
+});

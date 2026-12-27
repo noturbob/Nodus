@@ -16,6 +16,7 @@ export type Grant = {
   until: number;
   idle: number;
   paused: boolean;
+  query?: string;
 };
 type Hold = { tab: number; reason: Exclude<BoxSignal, "status"> };
 export type SessionView = {
@@ -127,7 +128,7 @@ export function session(
         publish("New request");
       }
     },
-    control(action: string, tab: number, code?: string) {
+    control(action: string, tab: number, code?: string, query?: string) {
       expire();
       if (hold) {
         if (
@@ -159,6 +160,8 @@ export function session(
           until: Date.now() + 30 * minute,
           idle: Date.now() + 10 * minute,
           paused: false,
+          query:
+            typeof query === "string" ? query.trim().slice(0, 256) : undefined,
         };
         publish("Background reading enabled");
         return;
