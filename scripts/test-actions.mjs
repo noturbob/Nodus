@@ -127,6 +127,9 @@ try {
           const b = document.querySelector("button");
           b.replaceWith(b.cloneNode(true));
         });
+      if (mode === "edited") {
+        await tab.locator("input").first().fill("my edit");
+      }
       await click(mode === "deny" ? "deny" : "share");
       const result = await req;
       await panel.waitForSelector("aside", { state: "hidden" });
@@ -144,6 +147,7 @@ try {
       ["click", { ref: "e2" }, "deny"],
       ["click", { ref: "e2" }, "stale"],
       ["navigate", { url: "https://example.org" }, "block"],
+      ["fill", { ref: "e1", value: "agent edit" }, "edited"],
       ["fill", { ref: "e1", value: "hello" }],
       ["click", { ref: "e2" }],
       ["scroll", { pixels: 250 }],
@@ -161,7 +165,10 @@ try {
           mode === "approve",
         );
       if (kind === "fill")
-        assert.equal(await tab.locator("input").first().inputValue(), "hello");
+        assert.equal(
+          await tab.locator("input").first().inputValue(),
+          mode === "edited" ? "my edit" : "hello",
+        );
       if (kind === "scroll") assert(await tab.evaluate(() => scrollY > 0));
     }
     await tab.waitForURL("**/next");

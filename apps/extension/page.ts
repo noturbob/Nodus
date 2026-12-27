@@ -1,6 +1,11 @@
 import type { Action } from "@nodus/protocol";
 
-type Target = { node: HTMLElement; label: string; markup: string };
+type Target = {
+  value?: string;
+  node: HTMLElement;
+  label: string;
+  markup: string;
+};
 type Page = {
   id: string;
   href: string;
@@ -162,6 +167,10 @@ export function page(
       !entry ||
       !eligible(entry.node) ||
       describe(entry.node) !== entry.label ||
+      (action.kind === "fill" &&
+        (entry.node instanceof HTMLInputElement ||
+          entry.node instanceof HTMLTextAreaElement) &&
+        entry.node.value !== entry.value) ||
       entry.markup !== entry.node.outerHTML
     )
       return background && action.kind === "jump" ? "stale" : "";
@@ -181,6 +190,8 @@ export function page(
         !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
       )
         return "";
+      if (el.maxLength >= 0 && action.value.length > el.maxLength) return "";
+      const occupied = el.value.length > 0;
       if (execute) {
         const proto =
           el instanceof HTMLInputElement
@@ -192,7 +203,7 @@ export function page(
         );
         el.dispatchEvent(new Event("input", { bubbles: true }));
       }
-      return `Replace text in ${label}\nWith: ${JSON.stringify(action.value)}`;
+      return `${occupied ? "Overwrite existing text in" : "Enter text in"} ${label}\nWith: ${JSON.stringify(action.value)}`;
     }
     if (el instanceof HTMLAnchorElement) {
       if (execute) location.assign(el.href);
@@ -200,7 +211,7 @@ export function page(
     }
     if (!(el instanceof HTMLButtonElement)) return "";
     if (execute) el.click();
-    return `Click ${label}`;
+    return `Click ${label}\nThis can run website code immediately.`;
   }
   const indexed = new Set<HTMLElement>();
   const targets = new Map<string, Target>();
@@ -265,7 +276,12 @@ export function page(
         const line = `[${ref} ${role}] ${label}`;
         if (length + line.length > limit) break;
         indexed.add(node);
-        targets.set(ref, { node, label, markup: node.outerHTML });
+        targets.set(ref, {
+          node,
+          label,
+          markup: node.outerHTML,
+          value: input ? node.value : undefined,
+        });
         lines.push(line);
         length += line.length + 1;
       }
