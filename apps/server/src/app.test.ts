@@ -33,3 +33,22 @@ test("relay accepts only extension heartbeats", async (t) => {
   socket.send("browser_click");
   assert.equal((await once(socket, "close"))[0], 1008);
 });
+
+test("relay checks Firefox and Safari extension UUID origins", async (t) => {
+  const app = createApp();
+  const url =
+    (await app.listen({ host: "127.0.0.1", port: 0 })).replace("http:", "ws:") +
+    "/relay";
+  t.after(() => app.close());
+  for (const scheme of ["moz-extension", "safari-web-extension"]) {
+    const origin = `${scheme}://ab831a73-52da-4318-bac3-36c2ed17ef35`;
+    const socket = new WebSocket(url, "nodus.v1", { origin });
+    assert.equal(String((await once(socket, "message"))[0]), "ready");
+    socket.close();
+    await once(socket, "close");
+    const invalid = new WebSocket(url, "nodus.v1", {
+      origin: `${origin}.example.org`,
+    });
+    await assert.rejects(once(invalid, "open"), /403/);
+  }
+});

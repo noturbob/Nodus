@@ -16,9 +16,7 @@ export function createApp() {
         websocket: true,
         preValidation: async (req, reply) => {
           if (
-            !/^chrome-extension:\/\/[a-p]{32}$/.test(
-              req.headers.origin ?? "",
-            ) ||
+            !isExtensionOrigin(req.headers.origin) ||
             req.headers["sec-websocket-protocol"] !== relayProtocol
           )
             return reply.code(403).send();
@@ -38,4 +36,13 @@ export function createApp() {
     );
   });
   return app;
+}
+
+function isExtensionOrigin(origin = "") {
+  return (
+    /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ||
+    /^(moz-extension|safari-web-extension):\/\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(
+      origin,
+    )
+  );
 }

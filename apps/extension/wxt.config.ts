@@ -4,14 +4,22 @@ import { defineConfig } from "wxt";
 export default defineConfig({
   manifestVersion: 3,
   vite: () => ({ plugins: [tailwindcss()] }),
-  manifest: ({ browser }) => ({
+  manifest: ({ browser, mode }) => ({
     permissions: ["storage", "alarms"],
     ...(browser === "firefox"
       ? {
+          content_security_policy: {
+            extension_pages:
+              "script-src 'self'; object-src 'none';" +
+              (mode === "production"
+                ? " connect-src ws://127.0.0.1:8787;"
+                : ""),
+          },
           browser_specific_settings: {
             gecko: {
               id: "nodus@noturbob.github.io",
               strict_min_version: "140.0",
+              data_collection_permissions: { required: ["none"] },
             },
           },
         }
