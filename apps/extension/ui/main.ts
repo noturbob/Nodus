@@ -1,0 +1,108 @@
+import { browser } from "wxt/browser";
+import "./style.css";
+
+document.body.insertAdjacentHTML(
+  "afterbegin",
+  `
+<header class="flex items-center gap-2">
+<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3448cd" stroke-width="4"><path d="M5 27V10a5 5 0 0 1 10 0v12a5 5 0 0 0 10 0V5"/></svg>
+<strong class="text-xl tracking-tight">Nodus</strong>
+<span class="ml-auto text-xs text-slate-600">No agent connected</span>
+</header>
+<main hidden>
+<svg class="my-3 w-full" viewBox="0 0 312 110" aria-hidden="true">
+<defs><pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".8" fill="#aab7eb"/></pattern></defs>
+<rect width="312" height="110" rx="14" fill="#eef1ff"/>
+<rect width="312" height="110" rx="14" fill="url(#dots)"/>
+<g stroke="#3448cd" stroke-width="2" stroke-linejoin="round">
+<path fill="#bbc6ff" d="M74 84V39Q74 32 81 32H124L133 41H224Q231 41 231 48V84Z"/>
+<path fill="white" d="M83 86V49H143L153 37H200L210 49H239V86Z"/>
+<path d="M96 63H134M96 72H122" stroke="#afbaf5"/>
+<g id="tab" fill="#3448cd"><rect x="151" y="23" width="62" height="52" rx="8"/><path d="M172 49H192M182 39V59" stroke="white" stroke-width="3"/></g>
+</g></svg>
+<h1 class="text-2xl font-semibold tracking-tight"></h1>
+<p id="hint" class="mt-1 mb-5 text-sm text-slate-600"></p>
+<form hidden>
+<label class="text-sm font-medium" for="site">Starting website</label>
+<input class="mt-2 mb-3 w-full rounded-lg border border-slate-300 p-3" type="url" id="site" placeholder="https://example.com" required pattern="https?://.+" autocomplete="off">
+<button>Open new boxed tab</button>
+<button type="button" class="secondary" id="current">Box this tab</button>
+</form>
+<section hidden>
+<button id="view">View boxed tab</button>
+<button id="release" class="secondary">Release tab</button>
+</section>
+</main>
+<p role="alert" class="mt-2 text-sm text-red-800"></p>
+<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600">Local preview · Agent access is off
+<button hidden class="secondary" id="panel">Open side panel</button></footer>`,
+);
+
+function get<T extends HTMLElement = HTMLElement>(selector: string) {
+  const el = document.querySelector<T>(selector);
+  if (!el) throw new Error(selector);
+  return el;
+}
+const alertText = get('[role="alert"]');
+const form = get<HTMLFormElement>("form");
+let box: number | undefined;
+function render(id?: number) {
+  box = id;
+  const selected = id !== undefined;
+  get("main").hidden = false;
+  form.hidden = selected;
+  get("section").hidden = !selected;
+  get("h1").textContent = selected ? "One tab selected" : "Boxed Mode";
+  get("#hint").textContent = selected
+    ? "Switch tabs freely. Releasing the tab leaves it open."
+    : "Choose the current tab or open a website in a new background tab.";
+  document.body.classList.toggle("selected", selected);
+}
+function run(job: () => Promise<void>) {
+  alertText.textContent = "";
+  job().catch((error) => {
+    alertText.textContent = error.message;
+  });
+}
+async function send(action: string) {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const result = await browser.runtime.sendMessage({
+    action,
+    id: action === "release" ? box : tab?.id,
+    windowId: tab?.windowId,
+    url: get<HTMLInputElement>("#site").value,
+  });
+  if (result.error) throw new Error(result.error);
+  form.reset();
+}
+form.onsubmit = (e) => {
+  e.preventDefault();
+  run(() => send("new"));
+};
+get("#current").onclick = () => run(() => send("current"));
+get("#release").onclick = () => run(() => send("release"));
+get("#view").onclick = () =>
+  run(async () => {
+    if (box === undefined) return;
+    const tab = await browser.tabs.update(box, { active: true });
+    if (tab) await browser.windows.update(tab.windowId, { focused: true });
+  });
+if (document.body.classList.contains("popup")) {
+  const panel = get("#panel");
+  run(async () => {
+    const { id } = await browser.windows.getCurrent();
+    if (id === undefined) return;
+    panel.hidden = false;
+    panel.onclick = () =>
+      run(async () => {
+        await browser.sidePanel.open({ windowId: id });
+        window.close();
+      });
+  });
+}
+browser.storage.session.onChanged.addListener((changes) => {
+  if (changes.box) render(changes.box.newValue as number | undefined);
+});
+run(async () =>
+  render((await browser.storage.session.get("box")).box as number | undefined),
+);

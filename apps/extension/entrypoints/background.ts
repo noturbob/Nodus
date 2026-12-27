@@ -1,0 +1,60 @@
+import { browser } from "wxt/browser";
+import { defineBackground } from "wxt/utils/define-background";
+
+export default defineBackground(() => {
+  const store = browser.storage.session;
+  let queue = Promise.resolve();
+  function enqueue(job: () => Promise<void>) {
+    const next = queue.then(job);
+    queue = next.catch(() => {});
+    return next;
+  }
+  browser.tabs.onRemoved.addListener((id) => {
+    void enqueue(async () => {
+      if ((await store.get("box")).box === id) await store.remove("box");
+    });
+  });
+  browser.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (
+      sender.id !== browser.runtime.id ||
+      !sender.url?.startsWith(browser.runtime.getURL("/"))
+    )
+      return;
+    enqueue(async () => {
+      const { box } = await store.get("box");
+      if (msg.action === "release") {
+        if (box === msg.id) await store.remove("box");
+        return;
+      }
+      if (box !== undefined) throw new Error("A tab is already selected.");
+      let id: number | undefined;
+      if (msg.action === "new") {
+        const url = new URL(msg.url);
+        if (
+          !["http:", "https:"].includes(url.protocol) ||
+          url.username ||
+          url.password
+        )
+          throw new Error("Use an HTTP or HTTPS address without credentials.");
+        id = (
+          await browser.tabs.create({
+            url: url.href,
+            active: false,
+            windowId: msg.windowId,
+          })
+        ).id;
+      } else if (msg.action === "current") {
+        const tab = await browser.tabs.get(msg.id);
+        if (!tab.active || tab.windowId !== msg.windowId)
+          throw new Error("The active tab changed. Try again.");
+        id = tab.id;
+      }
+      if (id === undefined) throw new Error("No tab available.");
+      await store.set({ box: id });
+    }).then(
+      () => reply({}),
+      (error) => reply({ error: error.message }),
+    );
+    return true;
+  });
+});
