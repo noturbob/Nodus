@@ -71,3 +71,9 @@ Setup generates a random 256-bit secret with an agent and scope prefix. The CLI 
 The key authenticates local possession. It cannot distinguish other processes with access to the same user files. The key is long-lived and unencrypted at rest. Loopback WebSocket payloads are not encrypted. This development mode assumes a trusted local account and checkout. It is unsuitable for a remote relay.
 
 Automatic reconnect persists only by opt-in. The selected tab remains in session storage, and disconnect clears the active sharing grant and pending review. Browser restart does not restore tab selection. Forgetting a key removes the extension copy only.
+
+## Batch 09 background approval
+
+After a verified handshake, the worker marks snapshots received over that socket as remembered. Sharing a preview creates a two-minute offer with a fresh random approval ID. The popup sends that ID back only when the user chooses **Allow background reading**. A different snapshot, stale popup, tab change or disconnect invalidates the approval. Temporary sessions still use the snapshot prefix. No grant survives a reconnect.
+
+When a tab update ends background access, the worker posts a fixed notification and a toolbar badge. Opening the notification focuses the selected tab. The next document requires fresh review.

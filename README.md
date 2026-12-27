@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 08.5** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
+**Batch 09** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -136,12 +136,12 @@ Never send secrets through these tools. The relay receives proposed values befor
 
 ## Run a background session
 
-1. Use the authenticated setup above. For scrolling, enable actions too. Box a normal webpage, keep it in the foreground and ask your agent to call `browser_snapshot` once, show the first eight characters of the returned `snapshotId`, and wait.
-2. Preview the text in Nodus and choose **Share once**. Within two minutes, enter those eight characters under **Optional access** and choose **Allow background reading**. A mismatch or new request invalidates the code.
+1. Use the authenticated setup above. For scrolling, enable actions too. Box a normal webpage, keep it in the foreground and ask your agent to call `browser_snapshot` once and wait.
+2. Preview the text in Nodus and choose **Share once**. Within two minutes, choose **Allow background reading**. Remembered agents need no extra code. For temporary connections, ask the agent for the first eight characters of the returned `snapshotId` and enter them under **Optional access** first.
 3. Switch to another tab. Ask the agent to read or scroll the boxed document. The agent must continue calling MCP tools. Nodus does not run a separate agent loop. Every scroll requires a fresh snapshot.
 4. Use **Pause** to cancel pending requests and block further reads and actions. **Resume** allows fresh requests. **Stop & disconnect** releases the box and disconnects the relay without closing your tab. Already dispatched actions cannot be undone.
 
-**Privacy:** The code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
+**Privacy** — In temporary mode the code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
 
 The grant ends after 30 minutes or 10 minutes idle, whichever comes first. Reloads, detected navigation, disconnects, extension restarts and tab closure revoke it. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
 
@@ -161,7 +161,7 @@ During background reads and scrolls, common CAPTCHA, password, verification and 
 2. Ask the agent to call `box_request_help` with reason `guidance`. Check that focus stays put and the toolbar shows **!**.
 3. Click the desktop alert or **Take over**. Confirm the agent cannot read the page until you resume. After resuming, ask it to check `box_status` and report completion with `box_complete`.
 
-Firefox and Chromium builds request notification permission for reviews, handoffs and completion. Desktop messages contain no site details or agent-provided text. Desktop delivery depends on browser and OS settings. Use the badge and panel if alerts are suppressed or on the experimental Safari target.
+Firefox and Chromium builds request notification permission for reviews, handoffs, completion and navigation that ends background access. After navigation, open the boxed tab and review a fresh snapshot to continue. Desktop messages contain no site details or agent-provided text. Desktop delivery depends on browser and OS settings. Use the badge and panel if alerts are suppressed or on the experimental Safari target.
 
 ### Browser regression test
 

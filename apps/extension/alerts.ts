@@ -2,6 +2,8 @@ import { browser } from "wxt/browser";
 import type { SessionView } from "./session";
 
 const messages = {
+  navigation:
+    "The boxed page changed. Background access ended. Open Nodus to review the next request.",
   waiting: "Help needed. Open the boxed tab to take over.",
   completed: "Your agent reported completion. Open the boxed tab to review.",
   review: "A request needs your review. Open Nodus on the boxed tab.",
@@ -29,11 +31,16 @@ export function alerts() {
       /* The tab closed while the notification was clicked. */
     }
   });
-  return (mode: SessionView["mode"] | "review", tab?: number) => {
+  return (mode: SessionView["mode"] | keyof typeof messages, tab?: number) => {
     if (
       !api ||
       !tab ||
-      !(mode === "waiting" || mode === "completed" || mode === "review")
+      !(
+        mode === "waiting" ||
+        mode === "completed" ||
+        mode === "review" ||
+        mode === "navigation"
+      )
     ) {
       clear();
       return;

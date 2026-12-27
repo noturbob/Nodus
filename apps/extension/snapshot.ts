@@ -84,7 +84,19 @@ export function approvals() {
       change.url !== undefined ||
       change.discarded
     ) {
-      if (!activity.held && activity.tab === id) activity.stop("Page changed");
+      if (!activity.held && activity.tab === id) {
+        const granted = !!activity.current;
+        activity.stop(
+          "Page changed",
+          granted
+            ? "Background access ended because the page changed. Review a fresh snapshot to continue."
+            : undefined,
+        );
+        if (granted) {
+          badge("!");
+          notify("navigation", id);
+        }
+      }
       if (shared?.tab === id) shared = undefined;
       if (current?.tab === id && !current.busy) finish();
     }
