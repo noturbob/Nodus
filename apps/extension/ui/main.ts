@@ -56,7 +56,7 @@ document.body.insertAdjacentHTML(
 </section>
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
-<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p class="mb-2">Start pnpm pair codex or pnpm pair claude in the Nodus workspace, then connect.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
+<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p id="relayHelp" class="mb-2">Start pnpm pair codex or pnpm pair claude in the Nodus workspace, then connect.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
 <div id="pairing" hidden class="mt-3 text-sm text-slate-800">
 <p id="pairInfo" role="status"></p>
 <output id="pairDigits" class="block text-center font-mono text-2xl font-bold tracking-widest text-indigo-800"></output>
@@ -160,6 +160,7 @@ async function refreshRelay() {
   get("#relay").textContent = relayEnabled
     ? (labels[String(relay)] ?? labels.connecting)
     : labels.offline;
+  get("#relayHelp").hidden = !!relayEnabled;
   get("#pairing").hidden = relay !== "online" || !relayEnabled;
   toggle.textContent = relayEnabled ? "Disconnect" : "Connect";
   toggle.onclick = () =>

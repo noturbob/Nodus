@@ -5,6 +5,19 @@ import { alerts } from "./alerts";
 import { page } from "./page";
 import { type SessionView, session } from "./session";
 
+function scripting() {
+  const fallback = (globalThis as { chrome?: typeof browser }).chrome;
+  for (const api of [browser, fallback]) {
+    if (typeof api?.scripting?.executeScript === "function")
+      return api.scripting;
+  }
+  const manifest = browser.runtime.getManifest();
+  const reason = manifest.permissions?.includes("scripting")
+    ? "Page scripting is unavailable. Remove the temporary add-on and load the newly built manifest again."
+    : "This build lacks scripting permission. Rebuild and install the correct browser version.";
+  throw new Error(`Nodus ${manifest.version} · ${reason}`);
+}
+
 type Request = {
   id: string;
   tab: number;
@@ -132,7 +145,7 @@ export function approvals() {
       ) {
         req.busy = !!command;
         try {
-          const [frame] = await browser.scripting.executeScript({
+          const [frame] = await scripting().executeScript({
             target: { tabId: box, frameIds: [0] },
             func: page,
             args: [
@@ -223,7 +236,7 @@ export function approvals() {
       if (req.preview && !execute) return req.preview;
       req.busy = execute;
       try {
-        const [frame] = await browser.scripting.executeScript({
+        const [frame] = await scripting().executeScript({
           target: { tabId: req.tab, frameIds: [0] },
           func: page,
           args: [

@@ -1,4 +1,9 @@
 @import "tailwindcss";
+html,
+body {
+  background: #fff;
+  color-scheme: light;
+}
 body {
   color: #182146;
   font: 15px / 1.5 system-ui;
