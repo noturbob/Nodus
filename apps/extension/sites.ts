@@ -1,7 +1,4 @@
-export const googleOrigins = [
-  "https://google.com/*",
-  "https://www.google.com/*",
-];
+export const webOrigin = "https://*/*";
 
 export function missingHost(error: unknown) {
   return /missing host permission|cannot access contents of (?:the )?url|cannot access (?:a |the )?(?:chrome|about):/i.test(

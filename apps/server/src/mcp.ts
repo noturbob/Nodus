@@ -170,10 +170,10 @@ export function makeMcp(
           {
             description:
               kind === "search"
-                ? "Search Google in the boxed Google tab using the latest snapshot. Send only user-approved public search terms. Requires review unless the user preapproved this exact query. Wait for navigation and request a new snapshot."
+                ? "Search public terms using the latest snapshot. Across sites mode searches Amazon India or Flipkart on those sites and Google elsewhere. Refine searches as needed. In single-site mode search only on Google with approval. Wait for navigation and get a fresh snapshot."
                 : kind === "jump"
                   ? "Scroll the boxed page to a heading (s ref) or control (e ref) from the latest snapshot without clicking or focusing it. Automatic with background consent. Request a fresh snapshot afterward."
-                  : `Request one ${kind} in the boxed tab using the latest shared snapshot. Use listed refs only, ordinary text fields, non-submit controls and same-origin URLs. A listed external HTTPS link may be opened with explicit user review. Only scrolling and jumping may run automatically with background consent. Other actions require review. Scroll by signed pixels. Refresh after each action. Never retry automatically.`,
+                  : `Request one ${kind} in the boxed tab using the latest shared snapshot. Use listed refs only, ordinary text fields, non-submit controls and same-origin URLs. Across sites mode follows ordinary HTTPS links automatically. Buttons and edits require review. Scroll by signed pixels. Refresh after each action. If results are poor, try another listed link or query. Never repeat an unconfirmed action.`,
             inputSchema,
             annotations: {
               readOnlyHint: false,

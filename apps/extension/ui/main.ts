@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import type { SessionView } from "../session";
-import { accessHint, googleOrigins } from "../sites";
+import { webOrigin } from "../sites";
 import { hostedOrigin, keyFormat } from "../trust";
 import { panelControl } from "./panel";
 import "./style.css";
@@ -46,8 +46,10 @@ document.body.insertAdjacentHTML(
 <p role="status" id="sessionNotice" hidden class="my-2 rounded-lg bg-amber-50 p-2 text-amber-950"></p>
 <p id="expires" class="text-xs text-slate-600"></p>
 <div id="direct" hidden class="my-2">
-<p class="text-xs">Allow reads and supported scrolling on this site until you close or release the tab. The same agent can reconnect. Other sites, clicks and edits need approval.</p>
-<button id="startReading" class="mt-2">Allow until tab closes</button>
+<div id="webMode" hidden>
+<p class="text-xs">Allow this agent to read signed-in pages, scroll, search and follow links in this tab until closed or released. Buttons and edits need review. Browser permission covers all HTTPS sites across tabs until removed.</p>
+<button id="autonomous" class="mt-2">Browse across sites</button></div>
+<button id="startReading" class="secondary mt-2">Read this site only until tab closes</button>
 </div>
 <div id="setup" hidden class="mt-2">
 <div id="codeEntry"><label for="code">First 8 characters of the snapshot ID returned to your agent</label>
@@ -63,11 +65,9 @@ document.body.insertAdjacentHTML(
 <button id="view">View boxed tab</button>
 <button id="release" class="secondary">Release tab</button>
 </section>
-<details hidden id="googleAccess" class="mt-3 text-xs">
-<summary>Google site access</summary>
-<p class="mt-2">Optional browser permission for google.com and www.google.com across tabs until removed. Nodus still controls only the selected tab. Other sites require the toolbar icon.</p>
-<button id="googleToggle" class="secondary" disabled>Allow Google access</button>
-<p role="status" id="googleStatus"></p>
+<details hidden id="webAccess" class="mt-3 text-xs">
+<summary>Website permissions</summary>
+<button id="removeAccess" class="secondary">Remove HTTPS access</button>
 </details>
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
@@ -113,50 +113,37 @@ function render(id?: number) {
   get("section").hidden = !selected;
   get("h1").textContent = selected ? "One tab selected" : "Boxed Mode";
   get("#hint").textContent = selected
-    ? "For first access, click the Nodus toolbar icon on the boxed page after it loads."
+    ? "Keep this tab open. Switch tabs freely after granting access."
     : "New boxes open google.com in the background.";
   document.body.classList.toggle("selected", selected);
 }
 function run(job: () => Promise<void>) {
   alertText.textContent = "";
   job().catch((error) => {
-    if (error.message === accessHint)
-      get<HTMLDetailsElement>("#googleAccess").open = true;
     alertText.textContent = error.message;
   });
 }
+const permission = { origins: [webOrigin] };
 if (
-  browser.runtime
-    .getManifest()
-    .optional_host_permissions?.includes(googleOrigins[0])
+  browser.runtime.getManifest().optional_host_permissions?.includes(webOrigin)
 ) {
-  const permission = { origins: googleOrigins };
-  const toggle = get<HTMLButtonElement>("#googleToggle");
-  const status = get("#googleStatus");
-  get("#googleAccess").hidden = false;
+  get("#webMode").hidden = false;
   async function refresh() {
-    const granted = await browser.permissions.contains(permission);
-    toggle.textContent = granted
-      ? "Remove Google access"
-      : "Allow Google access";
-    toggle.disabled = false;
-    toggle.onclick = () =>
-      run(async () => {
-        toggle.disabled = true;
-        try {
-          const ok = await (granted
-            ? browser.permissions.remove(permission)
-            : browser.permissions.request(permission));
-          status.textContent = ok
-            ? granted
-              ? "Access removed."
-              : "Access granted. Retry your request."
-            : "Permission unchanged.";
-        } finally {
-          await refresh();
-        }
-      });
+    get("#webAccess").hidden = !(
+      await browser.permissions.getAll()
+    ).origins?.some((origin) => origin.startsWith("https:"));
   }
+  get("#removeAccess").onclick = () =>
+    run(async () => {
+      const origins =
+        (await browser.permissions.getAll()).origins?.filter((origin) =>
+          origin.startsWith("https:"),
+        ) ?? [];
+      if (origins.length) await browser.permissions.remove({ origins });
+      await refresh();
+    });
+  browser.permissions.onAdded.addListener(refresh);
+  browser.permissions.onRemoved.addListener(refresh);
   run(refresh);
 }
 async function send(action: string) {
@@ -214,15 +201,25 @@ function updateDirect() {
   get("#direct").hidden =
     !connection || get("#session").dataset.mode !== "manual";
 }
-get("#startReading").onclick = () =>
+function startReading(acrossSites: boolean) {
+  const id = box,
+    token = connection;
   run(async () => {
+    if (acrossSites && !(await browser.permissions.request(permission)))
+      throw new Error(
+        "Website access declined. You can still use this site only.",
+      );
     const result = await browser.runtime.sendMessage({
       action: "direct",
-      id: box,
-      connection,
+      id,
+      connection: token,
+      acrossSites,
     });
     if (result.error) throw new Error(result.error);
   });
+}
+get("#startReading").onclick = () => startReading(false);
+get("#autonomous").onclick = () => startReading(true);
 async function refreshRelay() {
   const {
     relayEnabled,
@@ -391,7 +388,10 @@ function renderSession(view?: SessionView) {
   if (!view) return;
   get("#session").dataset.mode = view.mode;
   updateDirect();
-  get("#mode").textContent = modes[view.mode];
+  get("#mode").textContent =
+    view.mode === "running" && view.origin === webOrigin
+      ? "Browsing across sites"
+      : modes[view.mode];
   const notice = get("#sessionNotice");
   notice.hidden = !view.notice;
   notice.textContent = view.notice ?? "";
@@ -414,7 +414,10 @@ function renderSession(view?: SessionView) {
   get("#expires").textContent = view.until
     ? `Offer expires at ${new Date(view.until).toLocaleTimeString()}`
     : view.mode === "running" || view.mode === "paused"
-      ? "Until tab closes · " + (view.origin ?? "Current document")
+      ? "Until tab closes · " +
+        (view.origin === webOrigin
+          ? "Across HTTPS sites"
+          : (view.origin ?? "Current document"))
       : "";
   get("#events").replaceChildren(
     ...view.events.map((event) => {

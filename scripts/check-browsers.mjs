@@ -14,9 +14,7 @@ for (const target of ["firefox", "chrome", "edge", "safari"]) {
   assert.deepEqual(manifest.host_permissions ?? [], []);
   assert.deepEqual(
     manifest.optional_host_permissions ?? [],
-    target === "safari"
-      ? []
-      : ["https://google.com/*", "https://www.google.com/*"],
+    target === "safari" ? [] : ["https://*/*"],
   );
   for (const permission of ["scripting", "activeTab"])
     assert.ok(manifest.permissions.includes(permission));

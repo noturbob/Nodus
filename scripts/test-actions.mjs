@@ -15,10 +15,7 @@ try {
   // Headless Chrome cannot grant activeTab through a physical toolbar click.
   const file = join(path, "manifest.json");
   const manifest = JSON.parse(await readFile(file, "utf8"));
-  manifest.host_permissions = [
-    "http://127.0.0.1/*",
-    "https://www.google.com/*",
-  ];
+  manifest.host_permissions = ["http://127.0.0.1/*", "https://*/*"];
   await writeFile(file, JSON.stringify(manifest));
   const worker = join(path, "background.js");
   await writeFile(
@@ -187,7 +184,10 @@ try {
       }),
     );
     await tab.route("https://example.org/**", (route) =>
-      route.fulfill({ contentType: "text/html", body: "<h1>Destination</h1>" }),
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Destination</h1><button type='button'>Buy now</button>",
+      }),
     );
     await tab.goto("https://www.google.com/");
     const query = "shoes & bags #1";
@@ -361,7 +361,8 @@ try {
     assert.equal((await read()).isError, true);
     await app.close();
     const key =
-      "nodus1-codex-read-" + crypto.randomUUID().replaceAll("-", "").repeat(2);
+      "nodus1-codex-actions-" +
+      crypto.randomUUID().replaceAll("-", "").repeat(2);
     const relay = new Relay(true);
     let browserSocket;
     const trusted = withBrowser((socket) => {
@@ -436,6 +437,51 @@ try {
       await tab.goto("https://www.google.com/");
       await panel.getByText("Manual review", { exact: true }).waitFor();
       assert.equal(await panel.locator("#pause").isVisible(), false);
+      await tab.bringToFront();
+      await click("autonomous");
+      await panel.waitForSelector("#pause", { timeout: 3000 });
+      await popup.bringToFront();
+      async function act(action) {
+        const snapshotId = (await request()).split("\n")[0].split(" ")[1];
+        assert(snapshotId);
+        return relay.request(AbortSignal.timeout(5000), {
+          snapshotId,
+          ...action,
+        });
+      }
+      assert.equal(await act({ kind: "click", ref: "e1" }), "done");
+      await tab.waitForURL("https://example.org/");
+      assert.equal(ctx.pages().length, pages);
+      const buy = act({ kind: "click", ref: "e1" });
+      await panel.waitForSelector("#deny");
+      await click("deny");
+      assert.equal(await buy, "blocked");
+      assert.equal(
+        await act({ kind: "search", query: "pink headphones" }),
+        "done",
+      );
+      await tab.waitForURL("**/search?q=pink+headphones");
+      assert.match(await request(), /Search fixture/);
+      console.log(
+        "Cross-site background link, button review and search passed",
+      );
+      await tab.route("https://www.amazon.in/**", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: "<h1>Amazon fixture</h1>",
+        }),
+      );
+      await tab.goto("https://www.amazon.in/");
+      assert.equal(
+        await act({ kind: "search", query: "pink headphones under 300" }),
+        "done",
+      );
+      await tab.waitForURL(
+        "https://www.amazon.in/s?k=pink+headphones+under+300",
+      );
+      assert.match(await request(), /Amazon fixture/);
+      await tab.close();
+      await panel.waitForSelector("form");
       await click("forget");
       await panel.getByText("Local relay offline").waitFor();
       console.log(

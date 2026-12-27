@@ -4,7 +4,7 @@ import { browser } from "wxt/browser";
 import { alerts } from "./alerts";
 import { page } from "./page";
 import { type SessionView, session } from "./session";
-import { accessHint, missingHost } from "./sites";
+import { accessHint, missingHost, webOrigin } from "./sites";
 import { hostedOrigin } from "./trust";
 
 function scripting() {
@@ -111,6 +111,12 @@ export function approvals() {
     if (shared?.tab === id) shared = undefined;
     if (current?.tab === id) finish();
   });
+  browser.permissions.onRemoved.addListener(({ origins }) => {
+    if (!origins?.length) return;
+    if (pendingRestore?.origin === webOrigin) pendingRestore = undefined;
+    if (activity.current?.origin === webOrigin)
+      activity.stop("Website permission removed");
+  });
   browser.tabs.onUpdated.addListener((id, change, tab) => {
     if (
       change.status === "loading" ||
@@ -121,7 +127,12 @@ export function approvals() {
       if (!activity.held && activity.tab === id) {
         const grant = activity.current;
         const url = change.url ?? tab.url;
-        if (grant?.origin && (!url || url.startsWith(grant.origin + "/"))) {
+        if (
+          grant?.origin &&
+          (!url ||
+            (grant.origin === webOrigin && url.startsWith("https:")) ||
+            url.startsWith(grant.origin + "/"))
+        ) {
           shared = undefined;
           if (current?.tab === id && !current.busy) finish();
           return;
@@ -172,7 +183,7 @@ export function approvals() {
         activity.stop("Relay disconnected");
       else activity.current.query = undefined;
     },
-    async direct(tab: number, verified: () => boolean) {
+    async direct(tab: number, verified: () => boolean, acrossSites = false) {
       await ready;
       const pending = current;
       const eligible = () =>
@@ -200,7 +211,16 @@ export function approvals() {
           throw new Error(
             "Open the boxed page and click Nodus in the toolbar.",
           );
-        const origin = selected.url ? new URL(selected.url).origin : undefined;
+        if (
+          acrossSites &&
+          !(await browser.permissions.contains({ origins: [webOrigin] }))
+        )
+          throw new Error("Allow HTTPS access first.");
+        const origin = acrossSites
+          ? webOrigin
+          : selected.url
+            ? new URL(selected.url).origin
+            : undefined;
         const anchor = crypto.randomUUID();
         const id = pending?.id ?? anchor;
         const [frame] = await scripting().executeScript({
@@ -214,7 +234,8 @@ export function approvals() {
             {
               anchor,
               deadline: Date.now() + 5000,
-              origin,
+              origin: acrossSites ? undefined : origin,
+              acrossSites,
               start: pending ? "read" : "arm",
             },
             hostedOrigin,
@@ -296,10 +317,21 @@ export function approvals() {
       };
       current = req;
       timer = setTimeout(() => finish(), snapshotTimeout);
+      const acrossSites = grant?.origin === webOrigin;
+      const review = async () => {
+        req.busy = false;
+        activity.publish(
+          command ? "Review requested: " + command.kind : "Snapshot requested",
+        );
+        badge("?");
+        notify("review", box);
+        await store.set({ readId: command ? `action:${id}` : id });
+      };
       if (
         grant &&
         grant.tab === box &&
         (!command ||
+          (acrossSites && command.kind !== "fill") ||
           command.kind === "scroll" ||
           command.kind === "jump" ||
           (command.kind === "search" && grant.query === command.query))
@@ -307,6 +339,29 @@ export function approvals() {
         if (command?.kind === "search") grant.query = undefined;
         req.busy = !!command;
         try {
+          if (acrossSites) {
+            // Let a just-dispatched navigation settle before taking a fresh snapshot.
+            // Never replay commands when the document changes.
+            if (!command) {
+              for (
+                let attempt = 0;
+                attempt < 30 && current === req;
+                attempt++
+              ) {
+                if ((await browser.tabs.get(box)).status !== "loading") break;
+                await new Promise((resolve) => setTimeout(resolve, 100));
+              }
+            }
+            const allowed = await browser.permissions.contains({
+              origins: [webOrigin],
+            });
+            if (current !== req || grant !== activity.current || !alive())
+              return;
+            if (!allowed) {
+              activity.stop("Website permission removed");
+              return;
+            }
+          }
           const [frame] = await scripting().executeScript({
             target: { tabId: box, frameIds: [0] },
             func: page,
@@ -318,7 +373,8 @@ export function approvals() {
               {
                 anchor: grant.anchor,
                 deadline: req.expires,
-                origin: grant.origin,
+                origin: acrossSites ? undefined : grant.origin,
+                acrossSites,
               },
               hostedOrigin,
             ],
@@ -335,9 +391,10 @@ export function approvals() {
             activity.signal(box, reason);
             return;
           }
-          if (command?.kind === "jump" && reason === "stale") {
+          if (command && reason === "review") return review();
+          if (command && reason === "stale") {
             req.busy = false;
-            activity.record("Jump target changed");
+            activity.record("Page changed. Request a fresh snapshot");
             finish();
             return;
           }
@@ -351,11 +408,11 @@ export function approvals() {
           if (!command) shared = { id, tab: box };
           activity.record(
             command?.kind === "search"
-              ? "Google search dispatched"
+              ? "Search dispatched"
               : command?.kind === "jump"
                 ? "Jumped to target"
                 : command
-                  ? "Scrolled"
+                  ? "Automatic " + command.kind
                   : "Snapshot shared automatically",
           );
           finish(command ? "done" : frame.result);
@@ -368,12 +425,7 @@ export function approvals() {
         }
         return;
       }
-      activity.publish(
-        command ? "Review requested: " + command.kind : "Snapshot requested",
-      );
-      badge("?");
-      notify("review", box);
-      await store.set({ readId: command ? `action:${id}` : id });
+      await review();
     },
     async handle(id: string, action: string) {
       const req = current;

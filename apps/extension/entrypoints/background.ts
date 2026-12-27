@@ -43,7 +43,11 @@ export default defineBackground(() => {
       if (msg.action === "direct") {
         if (typeof box !== "number" || msg.id !== box)
           throw new Error("Select the tab again.");
-        await reads.direct(box, () => verified(msg.connection));
+        await reads.direct(
+          box,
+          () => verified(msg.connection),
+          msg.acrossSites === true,
+        );
         return;
       }
       if (["enable", "pause", "resume", "stop"].includes(msg.action)) {

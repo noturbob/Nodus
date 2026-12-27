@@ -37,7 +37,7 @@ for target in ("firefox", "chrome", "edge", "safari"):
         raise ValueError("Unexpected file type in extension")
     if target=="firefox" and "wss:" in str(manifest):
         raise ValueError("Rebuild Firefox without hosted configuration")
-    if any(b"https://" in p.read_bytes().replace(b"https://www.google.com",b"").replace(b"https://google.com",b"").replace(b"https://dev.wxt",b"") for p in files if p.suffix==".js"):
+    if any(b"https://" in p.read_bytes().replace(b"https://*/*",b"").replace(b"https://www.google.com",b"").replace(b"https://google.com",b"").replace(b"https://dev.wxt",b"") for p in files if p.suffix==".js"):
         raise ValueError("Check for unexpected embedded HTTPS origins")
     pack(f"{version}-{target}" + ("-assets" if target=="safari" else ""),base,files)
 

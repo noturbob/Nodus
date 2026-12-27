@@ -127,27 +127,31 @@ Use remembered setup or the pairing launcher with `--actions`. For manual token 
 2. Ask the agent to perform one action. Open Nodus on the boxed page and choose **Review action**. Check the displayed site, target and any proposed text before selecting **Approve once** or **Deny**.
 3. Share another snapshot before the next request. Each accepted request consumes the previous snapshot even if you decline it. If an outcome is uncertain, inspect the page before retrying.
 
-All six tools take the latest `snapshotId`.
+In manual mode, all six tools take the latest `snapshotId`.
 
-- `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation. Listed external HTTPS links require destination review. Open Nodus on the new page and approve a fresh snapshot to continue.
+- `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation. In manual mode, listed external HTTPS links require destination review. Open Nodus on the new page and approve a fresh snapshot to continue.
 - `browser_fill` takes a `ref` and a `value` of up to 1,000 characters. It replaces ordinary text or search input content and fires an input event.
 - `browser_jump` scrolls to a listed heading such as `[s2 h2] Details` or a control such as `[e3 button] Continue`. Pass the current `snapshotId` and `ref` (for example `s2`). This does not click, focus or follow the target. Take a fresh snapshot after each jump.
 - `browser_search` takes a public `query` on HTTPS google.com or www.google.com. Under **Optional access**, enter an exact one-time query before enabling background reading to preapprove that search. Otherwise review the terms individually. Results need fresh review.
 - `browser_scroll` takes signed `pixels` up to 2,000 in either direction.
 - `browser_navigate` takes an absolute HTTP or HTTPS `url` on the current origin.
 
-Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. Clicks, typing and navigation require foreground approval. The extension does not enforce a network sandbox.
+Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. In manual mode, clicks, typing and navigation require foreground approval. The extension does not enforce a network sandbox.
 
 ## Firefox site access
 
 If Firefox reports missing host permission, select the boxed tab, wait for the website to finish loading, close any old popup and click the Nodus toolbar icon on that page. Retry the preview before the request expires. Opening the sidebar or creating a background tab does not grant access to the new document.
 
-For Google, **Google site access → Allow Google access** requests optional browser permission for HTTPS google.com and www.google.com across tabs. You can remove it in the same menu. The agent still needs a selected tab and approval. Other websites continue to use temporary toolbar access.
+### Browse across sites
+
+With a remembered agent, open the selected HTTPS tab and choose **Browse across sites** in the sidebar or popup. Approve the optional browser prompt once. Browser access covers HTTPS websites across tabs until you remove it under **Website permissions**. Nodus authorizes the agent for just this box. Single-site reading remains available without that permission.
+
+An action-enabled agent can search Google, follow ordinary HTTPS links in place, scroll, take fresh snapshots and try different queries. Searches on Amazon India and Flipkart use the site's own search. Buttons, edits and flagged links require review. A read-only key remains read-only. Sensitive page detection can pause the session. Websites may redirect or change state on a link visit, and signed-in content can reach the agent. Use a separate browser profile for untrusted tasks.
 
 ## Use a remembered agent directly
 
 1. In the Codex session that started the relay, check that Nodus appears in the MCP tool list. Only one local agent process can own port 8787 at a time. If `browser_status` reports `port_busy`, close the other agent or standalone relay. Nodus retries every two seconds. A browser connection and a fresh page grant are still required.
-2. On a normal web page, click the Nodus toolbar icon. Choose **Box this tab**, then **Allow until tab closes**. If you created a background tab, visit it and open the toolbar popup there first.
+2. On a normal web page, click the Nodus toolbar icon. Choose **Box this tab**, then **Read this site only until tab closes**. If you created a background tab, visit it and open the toolbar popup there first.
 3. Ask the agent to summarize the boxed page using Nodus. Page text goes to the agent in MCP tool results. No manual text transfer is needed. The same button can answer a pending read and enable subsequent reads. Clicks and edits still need approval. Same-origin navigation and automatic reconnection with the same verified key preserve access.
 
 If you prefer reviewing the first snapshot, use the manual flow below.
@@ -161,7 +165,7 @@ If you prefer reviewing the first snapshot, use the manual flow below.
 
 **Privacy** — In temporary mode the code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
 
-Active reading has no idle or absolute timeout. The two-minute setup offer and individual request deadlines still expire. Remembered agents can read the same origin in the boxed tab until you close or release it, stop access, explicitly disconnect or change agents. Moving to a new origin needs fresh consent. Browser permissions, sensitive-page checks, handoffs and task completion still apply. Temporary connections remain bound to the current document and their credential lifetime. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
+Active reading has no idle or absolute timeout. The two-minute setup offer and individual request deadlines still expire. Remembered agents can read the same origin in the boxed tab until you close or release it, stop access, explicitly disconnect or change agents. Moving to a new origin needs fresh consent in single-site mode. Browser permissions, sensitive-page checks, handoffs and task completion still apply. Temporary connections remain bound to the current document and their credential lifetime. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
 
 ## Hand off a task
 

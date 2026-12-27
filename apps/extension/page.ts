@@ -23,6 +23,7 @@ export function page(
     anchor: string;
     deadline: number;
     origin?: string;
+    acrossSites?: boolean;
     start?: "arm" | "read";
   } | null,
   privateOrigin: string,
@@ -36,16 +37,31 @@ export function page(
     !["http:", "https:"].includes(location.protocol)
   )
     return "";
+  function web(url: URL) {
+    return (
+      url.protocol === "https:" &&
+      url.origin !== privateOrigin &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      /[.][a-z]{2,}$/i.test(url.hostname) &&
+      !/[.](localhost|local|internal|lan|home)$/i.test(url.hostname)
+    );
+  }
+  const auto = background?.acrossSites;
   if (background) {
+    if (auto && !web(new URL(location.href))) return "";
     if (
       Date.now() >= background.deadline ||
       (background.origin && background.origin !== location.origin) ||
       (background.start
         ? action !== null || document.visibilityState !== "visible"
-        : !background.origin &&
+        : !auto &&
+          !background.origin &&
           (state.nodusAnchor?.id !== background.anchor ||
             state.nodusAnchor.href !== location.href)) ||
       (action &&
+        !auto &&
         action.kind !== "scroll" &&
         action.kind !== "jump" &&
         action.kind !== "search")
@@ -177,18 +193,67 @@ export function page(
       saved.base !== document.baseURI
     )
       return "";
+    // Preserve the live snapshot for manual preview if an action needs review.
+    if (auto && (action.kind === "click" || action.kind === "navigate")) {
+      const target =
+        action.kind === "click" ? saved.targets.get(action.ref) : undefined;
+      if (
+        action.kind === "click" &&
+        !(target?.node instanceof HTMLAnchorElement)
+      )
+        return "review";
+      const href =
+        action.kind === "navigate"
+          ? permitted(action.url)
+          : target?.node instanceof HTMLAnchorElement
+            ? link(target.node)
+            : "";
+      if (!href) return "review";
+      const url = new URL(href);
+      if (
+        !web(url) ||
+        (action.kind === "navigate" &&
+          (url.pathname !== "/" || url.search || url.hash))
+      )
+        return "review";
+      let intent: string;
+      try {
+        intent = decodeURIComponent(url.href) + " " + (target?.label ?? "");
+      } catch {
+        return "review";
+      }
+      if (
+        /checkout|cart|buy|order|pay|delete|remove|unsubscribe|sign.?out|logout|login|sign.?in|auth|confirm|accept|submit|send|subscribe|transfer|purchase|approve|account|settings|token|cancel|download|redeem|register|consent|invite|password|reset|action=|redirect/i.test(
+          intent,
+        )
+      )
+        return "review";
+    }
     if (execute) delete state.nodusPage;
     if (action.kind === "search") {
       if (
+        !auto &&
         !["https://google.com", "https://www.google.com"].includes(
           location.origin,
         )
       )
         return "";
-      const dest = new URL("https://www.google.com/search");
-      dest.searchParams.set("q", action.query);
+      const amazon =
+        auto && ["www.amazon.in", "amazon.in"].includes(location.hostname);
+      const flipkart = auto && location.hostname === "www.flipkart.com";
+      const dest = amazon
+        ? new URL("/s", location.origin)
+        : flipkart
+          ? new URL("/search", location.origin)
+          : new URL("https://www.google.com/search");
+      dest.searchParams.set(amazon ? "k" : "q", action.query);
       if (execute) location.assign(dest.href);
-      return "Send this search to Google: " + JSON.stringify(action.query);
+      return (
+        "Send this search to " +
+        dest.hostname +
+        ": " +
+        JSON.stringify(action.query)
+      );
     }
     if (action.kind === "navigate") {
       const dest = permitted(action.url);
@@ -211,7 +276,7 @@ export function page(
         entry.node.value !== entry.value) ||
       entry.markup !== entry.node.outerHTML
     )
-      return background && action.kind === "jump" ? "stale" : "";
+      return background && (auto || action.kind === "jump") ? "stale" : "";
     const el = entry.node;
     const label = `${location.origin} • ${action.ref} • ${entry.label}`;
     if (action.kind === "jump") {
@@ -249,7 +314,7 @@ export function page(
       const external = new URL(dest).origin !== location.origin;
       if (execute) location.assign(dest);
       return external
-        ? `Leave ${location.origin} in the boxed tab?\nDestination: ${dest}\nAccess ends on navigation. Review the new site before sharing.`
+        ? `Leave ${location.origin} in the boxed tab?\nDestination: ${dest}\nSingle-site access ends on navigation.`
         : `Follow ${label}\n${dest}`;
     }
     if (!(el instanceof HTMLButtonElement)) return "";
