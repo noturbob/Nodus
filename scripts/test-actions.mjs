@@ -139,11 +139,15 @@ try {
       const r = await review(read());
       if ((await tab.evaluate(() => scrollY)) === 0)
         assert.match(r.content[0].text, /External/);
-      assert.doesNotMatch(r.content[0].text, /e[0-9]+ link\] External/);
+      assert.match(
+        r.content[0].text,
+        /e3 link\] External → https:\/\/example.org/,
+      );
       return r.content[0].text.split("\n")[0].split(" ")[1];
     }
     for (const [kind, args, mode = "approve"] of [
       ["jump", { ref: "s2" }, "deny"],
+      ["click", { ref: "e3" }, "deny"],
       ["click", { ref: "e2" }, "deny"],
       ["click", { ref: "e2" }, "stale"],
       ["navigate", { url: "https://example.org" }, "block"],
@@ -159,7 +163,7 @@ try {
       console.log(kind, mode);
       assert.equal(response.isError, mode !== "approve");
       assert.equal((await action()).isError, true);
-      if (kind === "click")
+      if (kind === "click" && args.ref === "e2")
         assert.equal(
           await tab.evaluate(() => !!window.didClick),
           mode === "approve",

@@ -127,7 +127,7 @@ Use the pairing launcher with `--actions`. For manual token mode, follow the Cod
 
 All five tools take the latest `snapshotId`.
 
-- `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation.
+- `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation. Listed external HTTPS links require destination review. Open Nodus on the new page and approve a fresh snapshot to continue.
 - `browser_fill` takes a `ref` and a `value` of up to 1,000 characters. It replaces ordinary text or search input content and fires an input event.
 - `browser_jump` scrolls to a listed heading such as `[s2 h2] Details` or a control such as `[e3 button] Continue`. Pass the current `snapshotId` and `ref` (for example `s2`). This does not click, focus or follow the target. Take a fresh snapshot after each jump.
 - `browser_scroll` takes signed `pixels` up to 2,000 in either direction.

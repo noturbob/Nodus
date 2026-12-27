@@ -62,6 +62,17 @@ export function page(
       return "";
     }
   }
+  function link(node: HTMLAnchorElement) {
+    if (!node.hasAttribute("href") || node.href.length > 2048) return "";
+    const local = permitted(node.href);
+    if (local) return local;
+    try {
+      const url = new URL(node.href);
+      if (url.protocol === "https:" && !url.username && !url.password)
+        return url.href;
+    } catch {}
+    return "";
+  }
   function describe(node: HTMLElement) {
     const input =
       node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
@@ -104,9 +115,9 @@ export function page(
       );
     if (el instanceof HTMLAnchorElement)
       return (
-        !!permitted(el.href) &&
+        !!link(el) &&
         !el.hasAttribute("download") &&
-        (!el.target || el.target === "_self")
+        (!el.target || el.target === "_self" || el.target === "_blank")
       );
     if (el instanceof HTMLButtonElement)
       return el.type === "button" || (!el.form && el.type !== "reset");
@@ -206,8 +217,13 @@ export function page(
       return `${occupied ? "Overwrite existing text in" : "Enter text in"} ${label}\nWith: ${JSON.stringify(action.value)}`;
     }
     if (el instanceof HTMLAnchorElement) {
-      if (execute) location.assign(el.href);
-      return `Follow ${label}\n${el.href}`;
+      const dest = link(el);
+      if (!dest) return "";
+      const external = new URL(dest).origin !== location.origin;
+      if (execute) location.assign(dest);
+      return external
+        ? `Leave ${location.origin} in the boxed tab?\nDestination: ${dest}\nAccess ends on navigation. Review the new site before sharing.`
+        : `Follow ${label}\n${dest}`;
     }
     if (!(el instanceof HTMLButtonElement)) return "";
     if (execute) el.click();
@@ -273,7 +289,11 @@ export function page(
             : node instanceof HTMLAnchorElement
               ? "link"
               : "button";
-        const line = `[${ref} ${role}] ${label}`;
+        const external =
+          node instanceof HTMLAnchorElement && !permitted(node.href)
+            ? " → " + new URL(node.href).origin
+            : "";
+        const line = `[${ref} ${role}] ${label}${external}`;
         if (length + line.length > limit) break;
         indexed.add(node);
         targets.set(ref, {
