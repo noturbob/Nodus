@@ -1,6 +1,7 @@
 import websocket from "@fastify/websocket";
 import { PROTOCOL_VERSION, relayProtocol } from "@nodus/protocol";
 import Fastify from "fastify";
+import type WebSocket from "ws";
 import { registerMcp } from "./mcp.ts";
 import { claimSchema } from "./pairing.ts";
 import { Relay } from "./relay.ts";
@@ -37,6 +38,13 @@ export function createApp(token?: string, actions = false) {
     status: "ok",
     protocolVersion: PROTOCOL_VERSION,
   }));
+  return withBrowser(app, (socket) => relay.attach(socket));
+}
+
+export function withBrowser(
+  app: import("fastify").FastifyInstance,
+  attach: (socket: WebSocket) => void,
+) {
   app.register(websocket, { options: { maxPayload: 65536 } });
   app.register(async (routes) => {
     routes.get(
@@ -51,7 +59,7 @@ export function createApp(token?: string, actions = false) {
             return reply.code(403).send();
         },
       },
-      (socket) => relay.attach(socket),
+      attach,
     );
   });
   return app;
