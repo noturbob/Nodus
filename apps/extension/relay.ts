@@ -24,6 +24,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   resetPairing();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let authenticated = false;
   let enabled = false;
   let key = "";
   const status = (relay: string) => void store.set({ relay });
@@ -40,7 +41,12 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       reads.cancel();
       clearTimeout(timer);
       ws.close();
-      status("retrying");
+      status(
+        key && !authenticated && ws.protocol === relayProtocol
+          ? "unverified"
+          : "retrying",
+      );
+      authenticated = false;
       const delay = Math.min(1000 * 2 ** failures++, 30000);
       timer = setTimeout(connect, delay);
     }
@@ -140,6 +146,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       clearTimeout(timer);
       if (expected === "ready") {
         failures = 0;
+        authenticated = true;
         status("online");
       }
       expected = "";
@@ -158,6 +165,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       connect();
     } else {
       clearTimeout(timer);
+      authenticated = false;
       const old = socket;
       socket = undefined;
       resetPairing();
@@ -168,6 +176,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       status("offline");
     }
   }
+  self.addEventListener("online", () => connect());
   browser.alarms.onAlarm.addListener(({ name }) => {
     if (name === alarm) connect();
   });
@@ -199,7 +208,12 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   void restore();
 
   return (operation: string, id?: string) => {
-    if (!enabled || socket?.readyState !== WebSocket.OPEN)
+    if (operation === "retry" && enabled && !authenticated) {
+      configure(false);
+      configure(true);
+      return;
+    }
+    if (!enabled || !authenticated || socket?.readyState !== WebSocket.OPEN)
       throw new Error("Connect to the relay first.");
     if (operation === "approve" && (!id || pairingId !== id))
       throw new Error("This pairing request expired.");

@@ -59,6 +59,7 @@ document.body.insertAdjacentHTML(
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
 <footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p id="relayHelp" class="mb-2">Start pnpm pair codex or pnpm pair claude in the Nodus workspace, then connect.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
+<button id="retry" class="secondary" hidden>Retry now</button>
 <div id="pairing" hidden class="mt-3 text-sm text-slate-800">
 <p id="pairInfo" role="status"></p>
 <output id="pairDigits" class="block text-center font-mono text-2xl font-bold tracking-widest text-indigo-800"></output>
@@ -185,6 +186,11 @@ async function refreshRelay() {
     get("#relayHelp").textContent =
       "For a temporary session, run pnpm pair codex or pnpm pair claude, then connect.";
   get("#relayHelp").hidden = !agent && !!relayEnabled;
+  get("#retry").hidden =
+    !relayEnabled || !["unverified", "retrying"].includes(String(relay));
+  if (relay === "unverified" && agent)
+    get("#relayHelp").textContent =
+      "Agent verification failed. Check the saved key or the running relay.";
   get("#pairing").hidden = !!agent || relay !== "online" || !relayEnabled;
   toggle.textContent = relayEnabled ? "Disconnect" : "Connect";
   toggle.onclick = () =>
@@ -389,6 +395,7 @@ function pair(operation: string, requestId?: string) {
     if (result.error) throw new Error(result.error);
   });
 }
+get("#retry").onclick = () => pair("retry");
 get("#pairStart").onclick = () => pair("start");
 get("#pairCancel").onclick = () => pair("revoke");
 browser.storage.session.onChanged.addListener((changes) => {

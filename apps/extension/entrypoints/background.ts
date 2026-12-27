@@ -34,7 +34,7 @@ export default defineBackground(() => {
     enqueue(async () => {
       if (
         msg.action === "pair" &&
-        ["start", "approve", "revoke"].includes(msg.operation)
+        ["start", "approve", "revoke", "retry"].includes(msg.operation)
       ) {
         pair(msg.operation, msg.requestId);
         return;
