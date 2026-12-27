@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 04** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request a reviewed text snapshot. See the [architecture and roadmap](docs/architecture.md).
+**Batch 05** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots and opt-in actions. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -59,7 +59,7 @@ codex mcp add nodus --url http://127.0.0.1:8787/mcp
 
 Ask the client to call `browser_status`. The tool returns `idle` when connected with no selection, `boxed` for a selected tab, `offline` when disconnected, `multiple` when more than one extension is connected, or `timeout` after three seconds without an answer. Disconnect extra browsers before retrying.
 
-Any local process can query this status while connected. Keep the endpoint on loopback. Hosted chat clients cannot reach it. Agents cannot click, type or navigate.
+Any local process can query this status while connected. Keep the endpoint on loopback. Hosted chat clients cannot reach it. Browser actions are disabled by default.
 
 ## Share one snapshot with Codex
 
@@ -84,6 +84,27 @@ unset NODUS_MCP_TOKEN
 The preview contains up to 8,000 characters of top-frame text with basic element labels. Form values, editable regions and embedded frames are excluded. Visibility filtering is approximate. Page text can include personal information and malicious instructions. Approved text reaches the local relay and the requesting client, which may send it to its AI provider.
 
 Only use this preview on a trusted computer. The token gates the MCP tool, but the extension does not authenticate the loopback server or identify individual agents. Deny unexpected requests. Without the token, only `browser_status` is exposed.
+
+## Enable reviewed actions
+
+Follow the Codex setup above, replacing the server start line with `NODUS_ALLOW_ACTIONS=1 node apps/server/dist/index.js &`. Start a fresh client session for tool discovery. Leave this variable unset to keep the server read-only.
+
+1. Open a harmless test page in the foreground, box it, and share a snapshot. A snapshot includes a `snapshotId` and references such as `[e1 textbox] Query`.
+2. Ask the agent to perform one action. Open Nodus on the boxed page and choose **Review action**. Check the displayed site, target and any proposed text before selecting **Approve once** or **Deny**.
+3. Share another snapshot before the next request. Each accepted request consumes the previous snapshot even if you decline it. If an outcome is uncertain, inspect the page before retrying.
+
+All four tools take the latest `snapshotId`.
+
+- `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation.
+- `browser_fill` takes a `ref` and a `value` of up to 1,000 characters. It replaces ordinary text or search input content and fires an input event.
+- `browser_scroll` takes signed `pixels` up to 2,000 in either direction.
+- `browser_navigate` takes an absolute HTTP or HTTPS `url` on the current origin.
+
+Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. This local preview requires foreground approval and does not enforce a network sandbox.
+
+### Browser regression test
+
+Run `pnpm exec playwright-core install --no-shell chromium` once, then `pnpm test:browser`. The headless test uses a temporary extension copy with a loopback host grant for a local fixture. Test the actual toolbar permission separately.
 
 ## Frontend stack
 

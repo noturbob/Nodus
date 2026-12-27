@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import { createApp } from "../apps/server/src/app.ts";
+
+const token = crypto.randomUUID();
+const app = createApp(token, true);
+const address = await app.listen({ host: "127.0.0.1", port: 0 });
+const path = await mkdtemp(join(tmpdir(), "nodus-test-"));
+try {
+  await cp("apps/extension/.output/chrome-mv3", path, { recursive: true });
+  // Headless Chrome cannot grant activeTab through a physical toolbar click.
+  const file = join(path, "manifest.json");
+  const manifest = JSON.parse(await readFile(file, "utf8"));
+  manifest.host_permissions = ["http://127.0.0.1/*"];
+  await writeFile(file, JSON.stringify(manifest));
+  const worker = join(path, "background.js");
+  await writeFile(
+    worker,
+    (await readFile(worker, "utf8")).replace(
+      "127.0.0.1:8787",
+      new URL(address).host,
+    ),
+  );
+  const ctx = await chromium.launchPersistentContext("", {
+    channel: "chromium",
+    viewport: { width: 352, height: 600 },
+    headless: true,
+    ignoreDefaultArgs: ["--disable-extensions"],
+    args: [
+      "--disable-gpu",
+      `--disable-extensions-except=${path}`,
+      `--load-extension=${path}`,
+    ],
+  });
+  try {
+    ctx.setDefaultTimeout(3000);
+    const sw =
+      ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    const popup = await ctx.newPage();
+
+    const base = `chrome-extension://${sw.url().split("/")[2]}`;
+    await popup.goto(`${base}/popup.html`);
+    await popup.waitForSelector("form");
+    ctx.setDefaultTimeout(9000);
+    const panel = await ctx.newPage();
+    await panel.goto(`${base}/sidepanel.html`);
+    await popup.click("#toggle");
+    const online = () => panel.getByText("Local relay connected").waitFor();
+    await online();
+
+    const read = async (name = "browser_snapshot", args = {}) =>
+      (
+        await (
+          await fetch(new URL("/mcp", address), {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/json, text/event-stream",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: { name, arguments: args },
+            }),
+          })
+        ).json()
+      ).result;
+    const tab = await ctx.newPage();
+    await tab.route("http://127.0.0.1:19890/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: '<input placeholder="Query"><h1>Example</h1><button onclick="window.didClick=true">Continue</button><input type=password value=secret><p hidden>secret</p><div contenteditable>secret</div><textarea>secret</textarea><a href="https://example.org">External</a><div style="height:2000px"></div>',
+      }),
+    );
+    await tab.goto("http://127.0.0.1:19890/");
+    const click = (id) =>
+      panel.evaluate((id) => document.querySelector(`#${id}`).click(), id);
+    await click("current");
+    await panel.waitForSelector("#release");
+    async function review(req, mode = "approve") {
+      await panel.waitForSelector("#preview");
+      if (mode === "deny") {
+        await popup.bringToFront();
+        await click("preview");
+        await panel.getByText(/Open the boxed tab/).waitFor();
+        await tab.bringToFront();
+      }
+      await click("preview");
+      if (mode === "block") return req;
+      await panel.waitForSelector("pre");
+      const preview = await panel.locator("pre").textContent();
+
+      assert(!preview.includes("secret"));
+      if (mode === "stale")
+        await tab.evaluate(() => {
+          const b = document.querySelector("button");
+          b.replaceWith(b.cloneNode(true));
+        });
+      await click(mode === "deny" ? "deny" : "share");
+      const result = await req;
+      await panel.waitForSelector("aside", { state: "hidden" });
+      return result;
+    }
+    async function snap() {
+      const r = await review(read());
+      if ((await tab.evaluate(() => scrollY)) === 0)
+        assert.match(r.content[0].text, /External/);
+      assert.doesNotMatch(r.content[0].text, /e[0-9]+ link\] External/);
+      return r.content[0].text.split("\n")[0].split(" ")[1];
+    }
+    for (const [kind, args, mode = "approve"] of [
+      ["click", { ref: "e2" }, "deny"],
+      ["click", { ref: "e2" }, "stale"],
+      ["navigate", { url: "https://example.org" }, "block"],
+      ["fill", { ref: "e1", value: "hello" }],
+      ["click", { ref: "e2" }],
+      ["scroll", { pixels: 250 }],
+      ["navigate", { url: "http://127.0.0.1:19890/next" }],
+    ]) {
+      const snapshotId = await snap();
+      const action = () => read(`browser_${kind}`, { snapshotId, ...args });
+      const response = await review(action(), mode);
+      console.log(kind, mode);
+      assert.equal(response.isError, mode !== "approve");
+      assert.equal((await action()).isError, true);
+      if (kind === "click")
+        assert.equal(
+          await tab.evaluate(() => !!window.didClick),
+          mode === "approve",
+        );
+      if (kind === "fill")
+        assert.equal(await tab.locator("input").first().inputValue(), "hello");
+      if (kind === "scroll") assert(await tab.evaluate(() => scrollY > 0));
+    }
+    await tab.waitForURL("**/next");
+  } finally {
+    await ctx.close();
+  }
+} finally {
+  await app.close();
+  await rm(path, { recursive: true, force: true });
+}

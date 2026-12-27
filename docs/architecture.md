@@ -33,3 +33,9 @@ Concurrent status calls share one pending probe. A single extension answers a re
 The HTTP server exposes `browser_snapshot` only for a matching configured bearer token. The tool accepts no tab IDs or selectors. One pending read binds a random request ID to one WebSocket for at most 45 seconds. A second connection, client cancellation or disconnect ends the read.
 
 Only the extension's own UI can trigger a preview. The background context checks the selected foreground tab and injects a bundled top-frame extractor. It holds the first preview in memory and sends only that text after approval. Session storage carries the request ID, never the preview. A release, tab close, detected navigation or relay loss cancels the pending request. This is a manual approval flow. Authenticated device pairing is still required before autonomous access.
+
+## Batch 05 approved actions
+
+The bearer token and the server's NODUS_ALLOW_ACTIONS opt-in control MCP discovery. The extension independently validates the command and requires a foreground review followed by an explicit approval. Its loopback connection still assumes a trusted machine. There is no unattended action mode.
+
+A shared snapshot grants one attempt against its bound tab. The isolated top frame holds element references and rechecks the page URL, base URL, node identity, eligibility, markup and label at execution. Releasing the box, detected navigation, connection loss or a new request invalidates the grant. An action result reports dispatch, never a guarantee that the site completed the operation. Interrupted requests must not be replayed automatically.
