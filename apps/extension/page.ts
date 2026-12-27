@@ -90,7 +90,9 @@ export function page(
       return false;
     if (el instanceof HTMLHeadingElement)
       return (
-        el.childElementCount === 0 && el.getBoundingClientRect().bottom >= 0
+        el.childElementCount === 0 &&
+        (el.textContent?.length ?? 0) <= 160 &&
+        el.getBoundingClientRect().bottom >= 0
       );
     if (el instanceof HTMLAnchorElement)
       return (

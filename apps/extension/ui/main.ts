@@ -45,7 +45,7 @@ document.body.insertAdjacentHTML(
 <div id="setup" hidden class="mt-2">
 <div id="codeEntry"><label for="code">First 8 characters of the snapshot ID returned to your agent</label>
 <input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono"></div>
-<p class="text-xs text-slate-700">Allow automatic reads of new text on this page and scrolling if enabled. Access ends on navigation, after 10 minutes idle or after 30 minutes total.</p>
+<p class="text-xs text-slate-700">Allow automatic reads of new text on this page and scrolling by distance or to a listed target if enabled. Access ends on navigation, after 10 minutes idle or after 30 minutes total.</p>
 <button id="enable" class="secondary">Allow background reading</button>
 </div>
 <button id="pause" class="secondary" hidden>Pause</button>

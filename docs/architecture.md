@@ -44,7 +44,7 @@ A shared snapshot grants one attempt against its bound tab. The isolated top fra
 
 An explicit local opt-in after a manually shared snapshot binds an in-memory grant to the tab, the isolated document marker, the exact URL and the current connection. The snapshot ID prefix is a confirmation step, not proof of agent identity. All holders of the local bearer token share this authority.
 
-Only snapshot and scroll calls can use the background path. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. Navigation, disconnect or worker restart drops the grant. An interrupted action is never automatically replayed.
+Only snapshot, scroll and jump calls can use the background path. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. Navigation, disconnect or worker restart drops the grant. An interrupted action is never automatically replayed.
 
 The UI receives a session-storage projection with mode, deadline, notices and bounded event metadata. Only the worker holds the grant. Neither the popup nor the side panel can restore it from storage.
 
@@ -77,3 +77,9 @@ Automatic reconnect persists only by opt-in. The selected tab remains in session
 After a verified handshake, the worker marks snapshots received over that socket as remembered. Sharing a preview creates a two-minute offer with a fresh random approval ID. The popup sends that ID back only when the user chooses **Allow background reading**. A different snapshot, stale popup, tab change or disconnect invalidates the approval. Temporary sessions still use the snapshot prefix. No grant survives a reconnect.
 
 When a tab update ends background access, the worker posts a fixed notification and a toolbar badge. Opening the notification focuses the selected tab. The next document requires fresh review.
+
+## Batch 10 in-page navigation
+
+Snapshots expose up to 50 simple text headings with separate section references and up to 100 controls within the existing text and traversal limits. A jump scrolls a referenced element into view. The worker accepts only the latest snapshot for the selected tab. The injected code rechecks the document, URL, node identity, eligibility, label and markup. Replaced targets consume the snapshot and fail without automatically retrying. A heading reference cannot be used to click or fill.
+
+A jump uses the same review and background rules as distance scrolling. Scroll handlers on the site can still react. The agent receives no arbitrary selector or script execution capability.

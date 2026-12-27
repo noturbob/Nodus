@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 09** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
+**Batch 10** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -125,10 +125,11 @@ Use the pairing launcher with `--actions`. For manual token mode, follow the Cod
 2. Ask the agent to perform one action. Open Nodus on the boxed page and choose **Review action**. Check the displayed site, target and any proposed text before selecting **Approve once** or **Deny**.
 3. Share another snapshot before the next request. Each accepted request consumes the previous snapshot even if you decline it. If an outcome is uncertain, inspect the page before retrying.
 
-All four tools take the latest `snapshotId`.
+All five tools take the latest `snapshotId`.
 
 - `browser_click` takes a `ref` for a non-submit button or ordinary same-origin link. Links use same-tab navigation.
 - `browser_fill` takes a `ref` and a `value` of up to 1,000 characters. It replaces ordinary text or search input content and fires an input event.
+- `browser_jump` scrolls to a listed heading such as `[s2 h2] Details` or a control such as `[e3 button] Continue`. Pass the current `snapshotId` and `ref` (for example `s2`). This does not click, focus or follow the target. Take a fresh snapshot after each jump.
 - `browser_scroll` takes signed `pixels` up to 2,000 in either direction.
 - `browser_navigate` takes an absolute HTTP or HTTPS `url` on the current origin.
 
@@ -138,7 +139,7 @@ Never send secrets through these tools. The relay receives proposed values befor
 
 1. Use the authenticated setup above. For scrolling, enable actions too. Box a normal webpage, keep it in the foreground and ask your agent to call `browser_snapshot` once and wait.
 2. Preview the text in Nodus and choose **Share once**. Within two minutes, choose **Allow background reading**. Remembered agents need no extra code. For temporary connections, ask the agent for the first eight characters of the returned `snapshotId` and enter them under **Optional access** first.
-3. Switch to another tab. Ask the agent to read or scroll the boxed document. The agent must continue calling MCP tools. Nodus does not run a separate agent loop. Every scroll requires a fresh snapshot.
+3. Switch to another tab. Ask the agent to read or scroll the boxed document. The agent must continue calling MCP tools. Nodus does not run a separate agent loop. Both distance scrolling and jumps to listed targets use the same background permission. Every scroll or jump requires a fresh snapshot.
 4. Use **Pause** to cancel pending requests and block further reads and actions. **Resume** allows fresh requests. **Stop & disconnect** releases the box and disconnects the relay without closing your tab. Already dispatched actions cannot be undone.
 
 **Privacy** — In temporary mode the code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
