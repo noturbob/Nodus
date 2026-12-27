@@ -26,7 +26,7 @@ export function page(
       Date.now() >= background.deadline ||
       state.nodusAnchor?.id !== background.anchor ||
       state.nodusAnchor.href !== location.href ||
-      (action && action.kind !== "scroll")
+      (action && action.kind !== "scroll" && action.kind !== "jump")
     )
       return "";
     if (
@@ -88,6 +88,10 @@ export function page(
       !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
     )
       return false;
+    if (el instanceof HTMLHeadingElement)
+      return (
+        el.childElementCount === 0 && el.getBoundingClientRect().bottom >= 0
+      );
     if (el instanceof HTMLAnchorElement)
       return (
         !!permitted(el.href) &&
@@ -143,9 +147,18 @@ export function page(
       describe(entry.node) !== entry.label ||
       entry.markup !== entry.node.outerHTML
     )
-      return "";
+      return background && action.kind === "jump" ? "stale" : "";
     const el = entry.node;
     const label = `${location.origin} • ${action.ref} • ${entry.label}`;
+    if (action.kind === "jump") {
+      if (execute)
+        el.scrollIntoView({
+          block: "start",
+          inline: "nearest",
+          behavior: "instant",
+        });
+      return `Scroll to ${label} without activating it`;
+    }
     if (action.kind === "fill") {
       if (
         !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
@@ -180,6 +193,8 @@ export function page(
     base: document.baseURI,
     targets,
   };
+  let headings = 0;
+  let controls = 0;
   const lines = [`snapshotId: ${id}`];
   let length = lines[0].length + 1;
   const walker = document.createTreeWalker(
@@ -210,7 +225,7 @@ export function page(
     if (!node) break;
     if (
       node instanceof HTMLElement &&
-      node.matches("input,textarea,a[href],button")
+      node.matches("input,textarea,a[href],button,h1,h2,h3,h4,h5,h6")
     ) {
       const input =
         node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
@@ -218,15 +233,18 @@ export function page(
       if (
         eligible(node) &&
         label &&
-        targets.size < 100 &&
+        (node instanceof HTMLHeadingElement ? headings < 50 : controls < 100) &&
         node.outerHTML.length < 8192
       ) {
-        const ref = `e${targets.size + 1}`;
-        const role = input
-          ? "textbox"
-          : node instanceof HTMLAnchorElement
-            ? "link"
-            : "button";
+        const heading = node instanceof HTMLHeadingElement;
+        const ref = heading ? `s${++headings}` : `e${++controls}`;
+        const role = heading
+          ? node.localName
+          : input
+            ? "textbox"
+            : node instanceof HTMLAnchorElement
+              ? "link"
+              : "button";
         const line = `[${ref} ${role}] ${label}`;
         if (length + line.length > limit) break;
         indexed.add(node);
@@ -244,7 +262,9 @@ export function page(
       !parent ||
       parent.isContentEditable ||
       parent.closest("textarea,input") ||
-      indexed.has(parent.closest("a[href],button") as HTMLElement)
+      indexed.has(
+        parent.closest("a[href],button,h1,h2,h3,h4,h5,h6") as HTMLElement,
+      )
     )
       continue;
     const range = document.createRange();

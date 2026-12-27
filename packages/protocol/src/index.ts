@@ -13,6 +13,7 @@ export const snapshotRequest = /^snapshot:([a-f0-9-]{36})$/;
 export const snapshotReply = /^snapshot:([a-f0-9-]{36}):([\s\S]{0,8000})$/;
 
 export type Action = { snapshotId: string } & (
+  | { kind: "jump"; ref: string }
   | { kind: "click"; ref: string }
   | { kind: "fill"; ref: string; value: string }
   | { kind: "scroll"; pixels: number }
@@ -30,6 +31,10 @@ export function parseAction(json: string): Action | undefined {
       return;
     const ref = typeof a.ref === "string" && /^e[1-9]\d{0,3}$/.test(a.ref);
     switch (a.kind) {
+      case "jump":
+        if (typeof a.ref === "string" && /^[es][1-9]\d{0,3}$/.test(a.ref))
+          return a;
+        break;
       case "click":
         if (ref) return a;
         break;

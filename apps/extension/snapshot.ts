@@ -156,7 +156,7 @@ export function approvals() {
       if (
         grant &&
         grant.tab === box &&
-        (!command || command.kind === "scroll")
+        (!command || command.kind === "scroll" || command.kind === "jump")
       ) {
         req.busy = !!command;
         try {
@@ -186,6 +186,12 @@ export function approvals() {
             activity.signal(box, reason);
             return;
           }
+          if (command?.kind === "jump" && reason === "stale") {
+            req.busy = false;
+            activity.record("Jump target changed");
+            finish();
+            return;
+          }
           if (!frame?.result) {
             activity.stop(
               "Read blocked",
@@ -195,7 +201,11 @@ export function approvals() {
           }
           if (!command) shared = { id, tab: box };
           activity.record(
-            command ? "Scrolled" : "Snapshot shared automatically",
+            command?.kind === "jump"
+              ? "Jumped to target"
+              : command
+                ? "Scrolled"
+                : "Snapshot shared automatically",
           );
           finish(command ? "done" : frame.result);
         } catch {
