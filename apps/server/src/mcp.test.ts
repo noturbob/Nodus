@@ -165,6 +165,17 @@ test("actions require opt-in, authorization, strict arguments and a matching res
     }),
   );
   const snapshotId = crypto.randomUUID();
+  for (const [name, ref] of [
+    ["browser_click", "s1"],
+    ["browser_jump", "#submit"],
+    ["browser_jump", "s0"],
+  ]) {
+    const response = await client.callTool({
+      name,
+      arguments: { snapshotId, ref },
+    });
+    assert.equal(response.isError, true);
+  }
   const click = { name: "browser_click", arguments: { snapshotId, ref: "e1" } };
   assert.equal(
     (

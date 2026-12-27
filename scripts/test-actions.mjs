@@ -100,7 +100,7 @@ try {
     await tab.route("http://127.0.0.1:19890/**", (r) =>
       r.fulfill({
         contentType: "text/html",
-        body: '<input placeholder="Query"><h1>Example</h1><button onclick="window.didClick=true">Continue</button><input type=password value=secret><p hidden>secret</p><div contenteditable>secret</div><textarea>secret</textarea><a href="https://example.org">External</a><div style="height:2000px"></div>',
+        body: '<input placeholder="Query"><h1>Example</h1><button onclick="window.didClick=true">Continue</button><input type=password value=secret><p hidden>secret</p><div contenteditable>secret</div><textarea>secret</textarea><a href="https://example.org">External</a><div style="height:2000px"></div><h2>Details</h2><div style="height:1000px"></div>',
       }),
     );
     await tab.goto("http://127.0.0.1:19890/");
@@ -140,6 +140,7 @@ try {
       return r.content[0].text.split("\n")[0].split(" ")[1];
     }
     for (const [kind, args, mode = "approve"] of [
+      ["jump", { ref: "s2" }, "deny"],
       ["click", { ref: "e2" }, "deny"],
       ["click", { ref: "e2" }, "stale"],
       ["navigate", { url: "https://example.org" }, "block"],
@@ -207,6 +208,36 @@ try {
         return (await chrome.tabs.get(box)).active;
       }),
       false,
+    );
+    const jump = async (ref, replace = false) => {
+      const snapshot = (await read()).content[0].text;
+      if (ref.startsWith("s")) assert.match(snapshot, /\[s1 h2\] Details/);
+      const args = { snapshotId: snapshot.split("\n")[0].split(" ")[1], ref };
+      if (replace)
+        await tab.evaluate(() => {
+          const heading = document.querySelector("h2");
+          heading.replaceWith(heading.cloneNode(true));
+        });
+      const result = await read("browser_jump", args);
+      assert.equal(result.isError, replace);
+      assert.equal((await read("browser_jump", args)).isError, true);
+    };
+    await jump("s1", true);
+    assert.equal(await tab.evaluate(() => scrollY), 200);
+    await jump("s1");
+    assert(await tab.evaluate(() => scrollY > 1900));
+    await jump("e2");
+    assert(
+      await tab.evaluate(
+        () =>
+          scrollY < 200 &&
+          !window.didClick &&
+          document.activeElement === document.body,
+      ),
+    );
+    assert.equal(await state(), "running");
+    console.log(
+      "Heading jumps, stale refs and non-activating control jumps passed",
     );
     const next = await read();
     const pending = read("browser_click", {
