@@ -10,6 +10,22 @@
 
 A box follows the selected tab ID even when you switch windows. The agent only receives text after you approve sharing or grant background access.
 
+## Identify the boxed tab
+
+On supported Firefox and Chromium builds, Nodus puts an ungrouped, unpinned tab in a colored group. The label stays visible as you switch tabs.
+
+| Tab label             | Meaning                                                    |
+| --------------------- | ---------------------------------------------------------- |
+| Blue · Nodus · Boxed  | Selected for manual review                                 |
+| Green · Nodus · AI    | Background access enabled, including time between requests |
+| Gray · Nodus · Paused | New requests blocked                                       |
+| Orange · Nodus · Help | Take over and resume manually                              |
+| Purple · Nodus · Done | Review the result and release the tab                      |
+
+Existing groups and pinned tabs keep their layout. When grouping is unavailable, look for **BOX** on the Nodus toolbar icon in the selected tab during manual mode. Pin the extension icon to keep badges visible.
+
+**Release tab** and **Stop & disconnect** remove the original single-tab group. Adding another tab to a group never grants access to that tab. If you rename the group or add tabs, Nodus leaves the modified group in place. Browsers can also restore a group after restart without restoring access. Check the Nodus panel for the current session state. You can safely ungroup a leftover marker.
+
 ## Try the video demo
 
 1. [Connect a remembered agent](setup.md#remember-a-local-coding-agent) with `--actions`. Open YouTube Home in a profile whose recommendations you are comfortable sharing.

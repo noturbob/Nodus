@@ -23,6 +23,7 @@ Requires the local Nodus companion, Node.js and a compatible MCP client. The des
 ## Permission and reviewer notes
 
 - activeTab and scripting allow the toolbar to run the bundled page reader in the selected top frame. Cross-site mode requests optional HTTPS access on supported browsers. Verify denial, removal, and box isolation before submission. All executable scripts are bundled.
+- The `tabGroups` permission lets Firefox and Chromium label and color the selected tab’s group. Verify that release removes the marker and existing groups are preserved. Safari builds omit this permission.
 - storage holds connection preferences, session state and optional device credentials. alarms support recovery. notifications and the sidebar present requests while another tab is active.
 - Website content goes to the connected agent after review or during an enabled document grant. Review [the privacy notice](privacy.md) against the final binary and publish a public URL with the publisher's contact and deletion process.
 - For a local reviewer without an agent account, install the companion dependencies and run `pnpm pair check`. Connect the extension, pair, compare numbers, approve and confirm tool discovery. For interactive use, run `pnpm pair codex --actions` with a configured Codex CLI. Use a harmless page, preview a snapshot, decline an action, then stop. See [temporary pairing](setup.md#pair-a-local-coding-agent-temporarily).

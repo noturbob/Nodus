@@ -1,10 +1,12 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { initMarker } from "../marker";
 import { initRelay } from "../relay";
 import { approvals } from "../snapshot";
 
 export default defineBackground(() => {
   const reads = approvals();
+  initMarker();
   const { pair, verified } = initRelay(reads);
   const store = browser.storage.session;
   let queue = reads.ready;

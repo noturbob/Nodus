@@ -66,7 +66,7 @@ Open Nodus on that tab, select **Preview text locally**, inspect the text and ch
 | **Read this site only** | A remembered agent can read across pages on the same origin until the session ends. Action-enabled agents can also scroll and jump.                                                 |
 | **Browse across sites** | A remembered agent can read successive HTTPS sites in the box. With actions enabled it can search and follow ordinary links. Buttons, edits and flagged links still require review. |
 
-**Pause** blocks new work. **Stop & disconnect** releases the tab and stops the connection. Nodus can flag a CAPTCHA, login or payment step for you to handle.
+Look for the [colored tab label](docs/usage.md#identify-the-boxed-tab). Blue means boxed and green means the agent has background access. **Pause** blocks new work. **Stop & disconnect** releases the tab and stops the connection. Nodus can flag a CAPTCHA, login or payment step for you to handle.
 
 > [!IMPORTANT]
 > A box limits which tab Nodus targets. It shares your browser profile, cookies and signed-in sessions. Cross-site mode requests browser-wide HTTPS permission that persists until removed. Page content can reach your AI provider, and links can have side effects. Use a separate profile for unfamiliar tasks. [Read the privacy notice](docs/privacy.md).

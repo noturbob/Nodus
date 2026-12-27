@@ -19,7 +19,14 @@ export default defineConfig({
     permissions:
       browser === "safari"
         ? ["storage", "alarms", "activeTab", "scripting"]
-        : ["storage", "alarms", "activeTab", "scripting", "notifications"],
+        : [
+            "storage",
+            "alarms",
+            "activeTab",
+            "scripting",
+            "notifications",
+            "tabGroups",
+          ],
     icons: { 128: "nodus.png" },
     ...(browser === "firefox"
       ? {

@@ -92,9 +92,15 @@ def run(root, fixture):
     setTimeout(async()=>{
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const el=id=>document.getElementById(id);
-      await browser.tabs.create({url:"http://127.0.0.1:PORT/"});
+      const fixtureTab=await browser.tabs.create({url:"http://127.0.0.1:PORT/"});
       await wait(600);
       el("current").click();
+      for(let i=0;i<40;i++){
+        const tab=await browser.tabs.get(fixtureTab.id);
+        if(tab.groupId>=0 && (await browser.tabGroups.get(tab.groupId)).title==="Nodus · Boxed") break;
+        if(i===39) throw new Error("Missing Nodus group");
+        await wait(100);
+      }
       el("toggle").click();
       for(let i=0;i<200 && document.querySelector("aside").hidden;i++)await wait(100);
       el("preview").click();

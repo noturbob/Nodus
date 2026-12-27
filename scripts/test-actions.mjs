@@ -107,8 +107,45 @@ try {
     await tab.goto("http://127.0.0.1:19890/");
     const click = (id) =>
       panel.evaluate((id) => document.querySelector(`#${id}`).click(), id);
+    const originalTab = await sw.evaluate(async () => {
+      const [target] = await chrome.tabs.query({
+        active: true,
+        lastFocusedWindow: true,
+      });
+      const id = await chrome.tabs.group({ tabIds: [target.id] });
+      await chrome.tabGroups.update(id, { title: "Personal", color: "red" });
+      return target.id;
+    });
     await click("current");
     await panel.waitForSelector("#release");
+    await panel.waitForFunction(
+      async (tabId) => (await chrome.action.getBadgeText({ tabId })) === "BOX",
+      originalTab,
+    );
+    await click("release");
+    await panel.waitForFunction(
+      async (tabId) => (await chrome.action.getBadgeText({ tabId })) !== "BOX",
+      originalTab,
+    );
+    await marker("Personal");
+    await sw.evaluate((id) => chrome.tabs.ungroup(id), originalTab);
+    await panel.waitForSelector("form");
+    await click("current");
+    await panel.waitForSelector("#release");
+    async function marker(title) {
+      await panel.waitForFunction(async (title) => {
+        const groups = await chrome.tabGroups.query({});
+        return title
+          ? groups.some((g) => g.title === title)
+          : groups.length === 0;
+      }, title);
+    }
+    await marker("Nodus · Boxed");
+    await click("release");
+    await marker(null);
+    await panel.waitForSelector("form");
+    await click("current");
+    await marker("Nodus · Boxed");
     async function review(req, mode = "approve") {
       await panel.waitForSelector("#preview");
       if (mode === "deny") {
@@ -312,7 +349,9 @@ try {
       ref: "e2",
     });
     await panel.waitForSelector("#preview");
+    await marker("Nodus · AI");
     await click("pause");
+    await marker("Nodus · Paused");
     assert.equal((await pending).isError, true);
     assert.equal((await read()).isError, true);
     await click("resume");
@@ -355,6 +394,7 @@ try {
     await panel.waitForSelector("#pairStart");
     assert.equal((await read("box_status")).isError, true);
     await click("stop");
+    await marker(null);
     await panel.waitForSelector("form");
     await panel.getByText("Local relay offline").waitFor();
     assert.equal(tab.isClosed(), false);

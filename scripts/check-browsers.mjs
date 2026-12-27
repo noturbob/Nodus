@@ -5,6 +5,7 @@ for (const target of ["firefox", "chrome", "edge", "safari"]) {
   const root = `apps/extension/.output/${target}-mv3`;
   const manifest = JSON.parse(await readFile(`${root}/manifest.json`, "utf8"));
   const chromium = target === "chrome" || target === "edge";
+  assert.equal(manifest.permissions.includes("tabGroups"), target !== "safari");
   assert.equal(manifest.manifest_version, 3);
   assert.equal(
     manifest.permissions.includes("notifications"),
