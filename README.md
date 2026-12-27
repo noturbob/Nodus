@@ -18,6 +18,10 @@ Visit http://127.0.0.1:8787/health to check the server. Set PORT in your shell t
 
 In Chrome, open chrome://extensions, enable Developer mode, click **Load unpacked** and select `apps/extension/.output/chrome-mv3`. Open the popup to see the disconnected state. The popup works offline and requests no browser permissions.
 
+## Frontend stack
+
+The extension uses WXT, vanilla TypeScript and Tailwind CSS. The planned website and dashboard will use Next.js App Router and Tailwind CSS, with shadcn/ui for components that need it.
+
 ## Development
 
 - `pnpm --filter @nodus/extension dev` launches WXT development mode.
