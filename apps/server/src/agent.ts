@@ -4,7 +4,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import Fastify from "fastify";
 import { withBrowser } from "./app.ts";
 import { makeMcp } from "./mcp.ts";
 import { Relay } from "./relay.ts";
@@ -56,9 +55,7 @@ if (mode === "setup") {
   )
     throw new Error("Run setup:agent again.");
   const relay = new Relay(true, actions);
-  const app = withBrowser(Fastify(), (socket) =>
-    authenticate(socket, relay, key),
-  );
+  const app = withBrowser((socket) => authenticate(socket, relay, key));
   try {
     await app.listen({
       host: "127.0.0.1",

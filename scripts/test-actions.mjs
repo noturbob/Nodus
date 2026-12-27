@@ -3,7 +3,9 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { createApp } from "../apps/server/src/app.ts";
+import { createApp, withBrowser } from "../apps/server/src/app.ts";
+import { Relay } from "../apps/server/src/relay.ts";
+import { authenticate } from "../apps/server/src/trusted.ts";
 
 const app = createApp(undefined, true);
 const address = await app.listen({ host: "127.0.0.1", port: 0 });
@@ -220,6 +222,8 @@ try {
     assert.match((await read()).content[0].text, /Continue/);
     await tab.reload();
     await panel.getByText("Manual review", { exact: true }).waitFor();
+    await panel.getByText(/Background access ended because/).waitFor();
+    assert.equal(await sw.evaluate(() => chrome.action.getBadgeText({})), "!");
     const manual = read();
     await panel.waitForSelector("#deny");
     await click("deny");
@@ -257,6 +261,54 @@ try {
     await panel.getByText("Local relay offline").waitFor();
     assert.equal(tab.isClosed(), false);
     assert.equal((await read()).isError, true);
+    await app.close();
+    const key =
+      "nodus1-codex-read-" + crypto.randomUUID().replaceAll("-", "").repeat(2);
+    const relay = new Relay(true);
+    const trusted = withBrowser((socket) => authenticate(socket, relay, key));
+    await trusted.listen({
+      host: "127.0.0.1",
+      port: Number(new URL(address).port),
+    });
+    try {
+      await panel.click("#remember summary");
+      await panel.fill("#agentKey", key);
+      await panel.click("#saveAgent");
+      await panel.getByText("Connected", { exact: true }).waitFor();
+      await tab.bringToFront();
+      await click("current");
+      await panel.waitForSelector("#release");
+      await tab.locator("input[type=password]").evaluate((el) => el.remove());
+      const request = () => relay.request(AbortSignal.timeout(5000));
+      const first = request();
+      await panel.waitForSelector("#preview");
+      await click("preview");
+      await panel.waitForSelector("#share");
+      await click("share");
+      assert.match(await first, /Example/);
+      await panel.waitForSelector("#enable");
+      assert.equal(await panel.locator("#code").isVisible(), false);
+      await click("enable");
+      await panel.waitForSelector("#pause");
+      await popup.bringToFront();
+      assert.match(await request(), /Example/);
+      await click("toggle");
+      await panel.getByText("Disconnected", { exact: true }).waitFor();
+      await click("toggle");
+      await panel.getByText("Connected", { exact: true }).waitFor();
+      await panel.getByText("Manual review", { exact: true }).waitFor();
+      const pendingReview = request();
+      await panel.waitForSelector("#deny");
+      await click("deny");
+      assert.equal(await pendingReview, "");
+      await click("forget");
+      await panel.getByText("Local relay offline").waitFor();
+      console.log(
+        "Verified agent approval, background read and reconnect without grants passed",
+      );
+    } finally {
+      await trusted.close();
+    }
     console.log(
       "Background reading, scrolling, sensitive page blocking, pause, resume, navigation and stop passed",
     );

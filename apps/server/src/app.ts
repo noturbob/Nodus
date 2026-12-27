@@ -38,12 +38,12 @@ export function createApp(token?: string, actions = false) {
     status: "ok",
     protocolVersion: PROTOCOL_VERSION,
   }));
-  return withBrowser(app, (socket) => relay.attach(socket));
+  return withBrowser((socket) => relay.attach(socket), app);
 }
 
 export function withBrowser(
-  app: import("fastify").FastifyInstance,
   attach: (socket: WebSocket) => void,
+  app = Fastify(),
 ) {
   app.register(websocket, { options: { maxPayload: 65536 } });
   app.register(async (routes) => {
