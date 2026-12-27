@@ -1,8 +1,10 @@
 import {
   actionFrame,
+  type BoxSignal,
   heartbeatMs,
   parseAction,
   relayProtocol,
+  signalFrame,
   snapshotRequest,
   statusRequest,
 } from "@nodus/protocol";
@@ -39,6 +41,14 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
       if (expected !== "ready" && typeof data === "string") {
+        const signal = signalFrame.exec(data);
+        if (signal) {
+          const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;
+          void reads.signal(signal[2] as BoxSignal, alive).then((state) => {
+            if (alive()) ws.send(`box-result:${signal[1]}:${state}`);
+          }, failed);
+          return;
+        }
         const frame = actionFrame.exec(data);
         if (frame) {
           const command = parseAction(frame[2]);

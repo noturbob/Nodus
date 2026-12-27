@@ -31,10 +31,14 @@ export function page(
       return "";
     if (
       document.querySelector(
-        'input[type=password],input[autocomplete="one-time-code"],iframe[src*="captcha" i],iframe[src*="challenges.cloudflare.com"],[data-sitekey],input[autocomplete^="cc-"]',
+        'iframe[src*="captcha" i],iframe[src*="challenges.cloudflare.com"],[data-sitekey]',
       )
     )
-      return "";
+      return "captcha";
+    if (document.querySelector("input[type=password]")) return "login";
+    if (document.querySelector('input[autocomplete="one-time-code"]'))
+      return "verification";
+    if (document.querySelector('input[autocomplete^="cc-"]')) return "payment";
   } else if (document.visibilityState !== "visible") return "";
   else if (!action) state.nodusAnchor = { id, href: location.href };
   function permitted(url: string) {

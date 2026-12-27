@@ -45,3 +45,30 @@ test("background consent is single-use, tab-bound and expires", (t) => {
   assert.equal(updates.mode, "manual");
   assert.equal(s.current, undefined);
 });
+
+test("handoff revokes grants and completion stays locked until release", () => {
+  let view;
+  const s = session(
+    (v) => {
+      view = v;
+    },
+    () => {},
+  );
+  const id = crypto.randomUUID();
+  s.offer(4, id);
+  s.control("enable", 4, id.slice(0, 8));
+  s.signal(4, "captcha");
+  assert.equal(s.current, undefined);
+  assert.equal(s.state, "waiting");
+  assert.match(view.notice, /CAPTCHA/);
+  s.signal(4, "complete");
+  assert.equal(s.state, "waiting");
+  assert.throws(() => s.control("resume", 2));
+  s.control("resume", 4);
+  assert.equal(s.state, "manual");
+  s.signal(4, "complete");
+  assert.equal(s.state, "completed");
+  assert.throws(() => s.control("resume", 4));
+  s.reset();
+  assert.equal(s.state, "manual");
+});

@@ -1,8 +1,9 @@
-import type { Action } from "@nodus/protocol";
+import type { Action, BoxSignal } from "@nodus/protocol";
 import { snapshotLimit, snapshotTimeout } from "@nodus/protocol";
 import { browser } from "wxt/browser";
+import { alerts } from "./alerts";
 import { page } from "./page";
-import { session } from "./session";
+import { type SessionView, session } from "./session";
 
 type Request = {
   id: string;
@@ -19,13 +20,22 @@ export function approvals() {
   let timer: ReturnType<typeof setTimeout>;
   const store = browser.storage.session;
   const badge = (text: string) => void browser.action.setBadgeText({ text });
+  const notify = alerts();
   const activity = session(
     (view) => {
       void store.set({ session: view });
-      if (!current)
-        badge(
-          view.mode === "running" ? "ON" : view.mode === "paused" ? "II" : "",
-        );
+      if (!current) {
+        const marks = {
+          running: "ON",
+          paused: "II",
+          waiting: "!",
+          completed: "✓",
+          available: "",
+          manual: "",
+        };
+        badge(marks[view.mode]);
+        notify(view.mode, activity.tab);
+      }
     },
     () => {
       shared = undefined;
@@ -36,15 +46,21 @@ export function approvals() {
     const request = current;
     if (!request) return;
     current = undefined;
+    notify("manual");
     clearTimeout(timer);
     badge(activity.current?.paused ? "II" : activity.current ? "ON" : "");
     void store.remove("readId");
     request.send(request.busy && !text ? "unknown" : text);
   }
   void store.remove("readId");
-  activity.publish("Manual review");
+  // Restore restrictions after worker suspension, never automatic permissions.
+  const ready = store.get(["box", "session"]).then(({ box, session }) => {
+    const hold = (session as SessionView | undefined)?.hold;
+    if (hold && hold.tab === box) activity.signal(hold.tab, hold.reason);
+    else activity.publish("Manual review");
+  });
   browser.tabs.onRemoved.addListener((id) => {
-    if (activity.tab === id) activity.stop("Page changed");
+    if (!activity.held && activity.tab === id) activity.stop("Page changed");
     if (shared?.tab === id) shared = undefined;
     if (current?.tab === id) finish();
   });
@@ -54,7 +70,7 @@ export function approvals() {
       change.url !== undefined ||
       change.discarded
     ) {
-      if (activity.tab === id) activity.stop("Page changed");
+      if (!activity.held && activity.tab === id) activity.stop("Page changed");
       if (shared?.tab === id) shared = undefined;
       if (current?.tab === id && !current.busy) finish();
     }
@@ -65,6 +81,15 @@ export function approvals() {
     }
   });
   return {
+    ready,
+    async signal(signal: BoxSignal, alive: () => boolean) {
+      await ready;
+      const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
+      if (!alive() || !relayEnabled || typeof box !== "number" || current)
+        return "blocked";
+      if (signal !== "status") activity.signal(box, signal);
+      return activity.state;
+    },
     control(action: string, tab: number, code?: string) {
       if (current && action !== "pause" && action !== "stop")
         throw new Error("Finish the current request first.");
@@ -82,9 +107,10 @@ export function approvals() {
       alive: () => boolean,
       command?: Action,
     ) {
+      await ready;
       const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
       const grant = activity.current;
-      if (!relayEnabled || grant?.paused) return send("");
+      if (activity.held || !relayEnabled || grant?.paused) return send("");
       if (!alive() || current || typeof box !== "number") return send("");
       if (command && (shared?.id !== command.snapshotId || shared.tab !== box))
         return send("");
@@ -121,6 +147,17 @@ export function approvals() {
             ],
           });
           if (req !== current || grant !== activity.current || !alive()) return;
+          const reason = frame?.result;
+          if (
+            reason === "captcha" ||
+            reason === "login" ||
+            reason === "verification" ||
+            reason === "payment"
+          ) {
+            req.busy = false;
+            activity.signal(box, reason);
+            return;
+          }
           if (!frame?.result) {
             activity.stop(
               "Read blocked",
@@ -146,6 +183,7 @@ export function approvals() {
         command ? "Review requested: " + command.kind : "Snapshot requested",
       );
       badge("?");
+      notify("review", box);
       await store.set({ readId: command ? `action:${id}` : id });
     },
     async handle(id: string, action: string) {
@@ -162,6 +200,7 @@ export function approvals() {
         return;
       }
       const tab = await browser.tabs.get(req.tab);
+      await ready;
       const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
       if (
         !tab.active ||

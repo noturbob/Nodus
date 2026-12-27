@@ -217,6 +217,8 @@ const modes = {
   available: "Optional access",
   running: "Reading enabled",
   paused: "Paused",
+  waiting: "Needs your help",
+  completed: "Task complete",
 };
 function renderSession(view?: SessionView) {
   if (!view) return;
@@ -228,7 +230,15 @@ function renderSession(view?: SessionView) {
   if (view.mode !== "available") code.value = "";
   get("#setup").hidden = view.mode !== "available";
   get("#pause").hidden = view.mode !== "running";
-  get("#resume").hidden = view.mode !== "paused";
+  get("#resume").hidden = view.mode !== "paused" && view.mode !== "waiting";
+  get("#view").textContent =
+    view.mode === "waiting"
+      ? "Take over"
+      : view.mode === "completed"
+        ? "View results"
+        : "View boxed tab";
+  get("#resume").textContent =
+    view.mode === "waiting" ? "Resume agent in manual mode" : "Resume";
   const until = view.mode === "available" ? "Code expires" : "Access expires";
   get("#expires").textContent = view.until
     ? `${until} at ${new Date(view.until).toLocaleTimeString()}`

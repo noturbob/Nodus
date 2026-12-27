@@ -1,3 +1,14 @@
+import type { BoxSignal } from "@nodus/protocol";
+
+const prompts = {
+  captcha: "Complete the CAPTCHA in the boxed tab.",
+  login: "Sign in directly on the website.",
+  verification: "Complete verification in the boxed tab.",
+  payment: "Review payment details yourself in the boxed tab.",
+  guidance:
+    "Your agent needs guidance. Check the boxed tab and your agent conversation.",
+  complete: "The agent reported completion. Access has ended.",
+};
 const minute = 60_000;
 export type Grant = {
   tab: number;
@@ -6,8 +17,10 @@ export type Grant = {
   idle: number;
   paused: boolean;
 };
+type Hold = { tab: number; reason: Exclude<BoxSignal, "status"> };
 export type SessionView = {
-  mode: "manual" | "available" | "running" | "paused";
+  hold?: Hold;
+  mode: "manual" | "available" | "running" | "paused" | "waiting" | "completed";
   until: number;
   notice?: string;
   events: { at: number; label: string }[];
@@ -17,6 +30,17 @@ export function session(
   update: (view: SessionView) => void,
   invalidate: () => void,
 ) {
+  let hold: Hold | undefined;
+  function mode(): SessionView["mode"] {
+    if (hold) return hold.reason === "complete" ? "completed" : "waiting";
+    return grant
+      ? grant.paused
+        ? "paused"
+        : "running"
+      : offer
+        ? "available"
+        : "manual";
+  }
   let offer: { tab: number; id: string; until: number } | undefined;
   let grant: Grant | undefined;
   let timer: ReturnType<typeof setTimeout>;
@@ -30,15 +54,10 @@ export function session(
       : (offer?.until ?? 0);
     if (until) timer = setTimeout(expire, Math.max(1, until - Date.now()));
     update({
-      mode: grant
-        ? grant.paused
-          ? "paused"
-          : "running"
-        : offer
-          ? "available"
-          : "manual",
+      mode: mode(),
+      hold,
       until,
-      notice,
+      notice: hold ? prompts[hold.reason] : notice,
       events: [...events],
     });
   }
@@ -62,6 +81,19 @@ export function session(
   }
   return {
     stop,
+    get state() {
+      expire();
+      const state = mode();
+      return state === "available" ? "manual" : state;
+    },
+    get held() {
+      return !!hold;
+    },
+    signal(tab: number, reason: Exclude<BoxSignal, "status">) {
+      if (hold || grant?.paused) return;
+      hold = { tab, reason };
+      stop(reason === "complete" ? "Task finished" : "Help needed");
+    },
     expire,
     publish,
     get current() {
@@ -69,9 +101,10 @@ export function session(
       return grant;
     },
     get tab() {
-      return grant?.tab ?? offer?.tab;
+      return grant?.tab ?? offer?.tab ?? hold?.tab;
     },
     reset() {
+      hold = undefined;
       events.length = 0;
       stop("Selection changed");
     },
@@ -87,6 +120,20 @@ export function session(
     },
     control(action: string, tab: number, code?: string) {
       expire();
+      if (hold) {
+        if (
+          hold.tab !== tab ||
+          action !== "resume" ||
+          hold.reason === "complete"
+        )
+          throw new Error("Release the box before starting another task.");
+        hold = undefined;
+        publish(
+          "Returned to manual review",
+          "Ask your agent to request a fresh snapshot.",
+        );
+        return;
+      }
       if (action === "enable" && offer?.tab === tab) {
         const match = offer.id.slice(0, 8) === code?.trim().toLowerCase();
         const anchor = offer.id;

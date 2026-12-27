@@ -7,7 +7,7 @@ export default defineBackground(() => {
   const reads = approvals();
   initRelay(reads);
   const store = browser.storage.session;
-  let queue = Promise.resolve();
+  let queue = reads.ready;
   function enqueue(job: () => Promise<void>) {
     const next = queue.then(job);
     queue = next.catch(() => {});

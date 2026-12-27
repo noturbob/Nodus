@@ -5,7 +5,11 @@ export default defineConfig({
   manifestVersion: 3,
   vite: () => ({ plugins: [tailwindcss()] }),
   manifest: ({ browser, mode }) => ({
-    permissions: ["storage", "alarms", "activeTab", "scripting"],
+    permissions:
+      browser === "safari"
+        ? ["storage", "alarms", "activeTab", "scripting"]
+        : ["storage", "alarms", "activeTab", "scripting", "notifications"],
+    icons: { 128: "nodus.png" },
     ...(browser === "firefox"
       ? {
           content_security_policy: {
