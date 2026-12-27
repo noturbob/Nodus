@@ -1,0 +1,17 @@
+# Nodus architecture
+
+Batch 0 contains an offline popup and a loopback health endpoint. Both import the protocol version from the shared TypeScript package.
+
+## Planned command flow
+
+An MCP or REST client authenticates to the hosted gateway. The gateway routes a validated command over an outbound extension WebSocket. The extension checks the local grant before sending a command to the bound document.
+
+## Boxed Mode
+
+Offer **Open new boxed tab** by default and **Box this tab** for existing work. Bind one agent to one tab. Resolve the tab locally and never follow changes to the active tab. Request approval for new origins and consequential actions. Browser profile storage remains shared.
+
+Keep ordinary DOM interactions in the background. If a page freezes, report the interruption. On CAPTCHA or login, suspend agent reads and writes, notify the user and wait for explicit resume. Revalidate the document and refresh element references before continuing. End the grant on tab closure or revocation. Never replay an uncertain submission.
+
+## Delivery order
+
+Build the connection UI, authenticated relay and MCP adapter first. Add tab isolation before enabling actions. Follow with background execution, human handoff, public OAuth onboarding, REST credentials and release testing.

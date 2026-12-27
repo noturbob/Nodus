@@ -1,0 +1,20 @@
+{
+  "name": "@nodus/extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "wxt build",
+    "dev": "wxt",
+    "typecheck": "wxt prepare && tsc --noEmit"
+  },
+  "dependencies": {
+    "@nodus/protocol": "workspace:*",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "wxt": "^0.20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.output/
+.wxt/
+.turbo/
+coverage/
+.pnpm-store/
+.env*
+!.env.example
+*.log
+.DS_Store
+.aws/
+.agents/
+.codex/
