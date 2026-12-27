@@ -1,4 +1,5 @@
 import { browser } from "wxt/browser";
+import { panelControl } from "./panel";
 import "./style.css";
 
 document.body.insertAdjacentHTML(
@@ -42,6 +43,13 @@ function get<T extends HTMLElement = HTMLElement>(selector: string) {
   const el = document.querySelector<T>(selector);
   if (!el) throw new Error(selector);
   return el;
+}
+if (
+  location.pathname.endsWith("sidepanel.html") &&
+  !import.meta.env.FIREFOX &&
+  !browser.sidePanel?.open
+) {
+  get("#current").hidden = true;
 }
 const alertText = get('[role="alert"]');
 const form = get<HTMLFormElement>("form");
@@ -92,10 +100,12 @@ if (document.body.classList.contains("popup")) {
   run(async () => {
     const { id } = await browser.windows.getCurrent();
     if (id === undefined) return;
+    const control = panelControl(id);
+    panel.textContent = control.label;
     panel.hidden = false;
     panel.onclick = () =>
       run(async () => {
-        await browser.sidePanel.open({ windowId: id });
+        await control.open();
         window.close();
       });
   });

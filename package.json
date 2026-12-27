@@ -11,7 +11,16 @@
     "test": "turbo run test",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "check": "pnpm lint && turbo run typecheck test build"
+    "check": "pnpm lint && turbo run typecheck test build",
+    "dev:firefox": "pnpm --filter @nodus/extension exec wxt -b firefox",
+    "build:firefox": "pnpm --filter @nodus/extension exec wxt build -b firefox",
+    "dev:chrome": "pnpm --filter @nodus/extension exec wxt -b chrome",
+    "build:chrome": "pnpm --filter @nodus/extension exec wxt build -b chrome",
+    "dev:edge": "pnpm --filter @nodus/extension exec wxt -b edge",
+    "build:edge": "pnpm --filter @nodus/extension exec wxt build -b edge",
+    "dev:safari": "pnpm --filter @nodus/extension exec wxt -b safari --no-open",
+    "build:safari": "pnpm --filter @nodus/extension exec wxt build -b safari",
+    "build:all": "pnpm build && pnpm build:firefox && pnpm build:edge && pnpm build:safari"
   },
   "devDependencies": {
     "@biomejs/biome": "^2",
