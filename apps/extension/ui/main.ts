@@ -34,7 +34,7 @@ document.body.insertAdjacentHTML(
 </section>
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
-<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600">Local preview · Agent access is off
+<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
 <button hidden class="secondary" id="panel">Open side panel</button></footer>`,
 );
 
@@ -106,3 +106,28 @@ browser.storage.session.onChanged.addListener((changes) => {
 run(async () =>
   render((await browser.storage.session.get("box")).box as number | undefined),
 );
+
+const toggle = get<HTMLButtonElement>("#toggle");
+const labels: Record<string, string> = {
+  offline: "Local relay offline",
+  connecting: "Connecting to relay…",
+  retrying: "Relay offline · Retrying…",
+  online: "Local relay connected",
+};
+async function refreshRelay() {
+  const { relayEnabled, relay } = await browser.storage.session.get([
+    "relayEnabled",
+    "relay",
+  ]);
+  get("#relay").textContent = relayEnabled
+    ? (labels[String(relay)] ?? labels.connecting)
+    : labels.offline;
+  toggle.textContent = relayEnabled ? "Disconnect" : "Connect";
+  toggle.onclick = () =>
+    run(() => browser.storage.session.set({ relayEnabled: !relayEnabled }));
+  toggle.disabled = false;
+}
+browser.storage.session.onChanged.addListener((changes) => {
+  if (changes.relayEnabled || changes.relay) run(refreshRelay);
+});
+run(refreshRelay);
