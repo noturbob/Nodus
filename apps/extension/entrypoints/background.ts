@@ -1,7 +1,9 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { initRelay } from "../relay";
 
 export default defineBackground(() => {
+  initRelay();
   const store = browser.storage.session;
   let queue = Promise.resolve();
   function enqueue(job: () => Promise<void>) {

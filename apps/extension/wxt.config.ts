@@ -3,7 +3,7 @@ import { defineConfig } from "wxt";
 export default defineConfig({
   vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
-    permissions: ["storage", "sidePanel"],
+    permissions: ["storage", "sidePanel", "alarms"],
     minimum_chrome_version: "116",
     name: "Nodus",
     version: "0.0.1",
