@@ -152,7 +152,21 @@ try {
       true,
       "password field blocks automatic sharing",
     );
+    await panel.getByText("Needs your help", { exact: true }).waitFor();
+    assert.match(
+      await panel.locator("#sessionNotice").textContent(),
+      /Sign in/,
+    );
+    const state = async () => (await read("box_status")).content[0].text;
+    assert.equal(await state(), "waiting");
+    assert.equal((await read()).isError, true);
+    assert.equal(await sw.evaluate(() => chrome.action.getBadgeText({})), "!");
+    await click("view");
+    await tab.waitForFunction(() => document.hasFocus());
+    assert.equal(await state(), "waiting");
+    await click("resume");
     await panel.getByText("Manual review", { exact: true }).waitFor();
+    assert.equal(await state(), "manual");
     await tab.locator("input[type=password]").evaluate((el) => el.remove());
     await enable();
     const auto = await read();
@@ -190,6 +204,27 @@ try {
     await tab.evaluate(() => scrollTo(0, 0));
     await enable();
     assert.match((await read()).content[0].text, /Example/);
+    await tab.evaluate(() =>
+      document.body.setAttribute("data-sitekey", "test"),
+    );
+    assert.equal((await read()).isError, true);
+    await panel.getByText(/Complete the CAPTCHA/).waitFor();
+    await tab.reload();
+    assert.equal(await state(), "waiting");
+    await click("resume");
+    await panel.getByText("Manual review", { exact: true }).waitFor();
+    assert.equal(
+      (await read("box_request_help", { reason: "guidance" })).content[0].text,
+      "waiting",
+    );
+    await panel.getByText(/agent needs guidance/).waitFor();
+    assert.equal((await read("box_complete")).content[0].text, "waiting");
+    await click("resume");
+    await panel.getByText("Manual review", { exact: true }).waitFor();
+    assert.equal((await read("box_complete")).content[0].text, "completed");
+    await panel.getByText("Task complete", { exact: true }).waitFor();
+    assert.equal((await read()).isError, true);
+    assert.equal(await panel.locator("#resume").isVisible(), false);
     await click("stop");
     await panel.waitForSelector("form");
     await panel.getByText("Local relay offline").waitFor();

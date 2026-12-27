@@ -6,6 +6,11 @@ for (const target of ["firefox", "chrome", "edge", "safari"]) {
   const manifest = JSON.parse(await readFile(`${root}/manifest.json`, "utf8"));
   const chromium = target === "chrome" || target === "edge";
   assert.equal(manifest.manifest_version, 3);
+  assert.equal(
+    manifest.permissions.includes("notifications"),
+    target !== "safari",
+  );
+  await access(`${root}/nodus.png`);
   assert.deepEqual(manifest.host_permissions ?? [], []);
   for (const permission of ["scripting", "activeTab"])
     assert.ok(manifest.permissions.includes(permission));

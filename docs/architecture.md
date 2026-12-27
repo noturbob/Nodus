@@ -47,3 +47,9 @@ An explicit local opt-in after a manually shared snapshot binds an in-memory gra
 Only snapshot and scroll calls can use the background path. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. Navigation, disconnect or worker restart drops the grant. An interrupted action is never automatically replayed.
 
 The UI receives a session-storage projection with mode, deadline, notices and bounded event metadata. Only the worker holds the grant. Neither the popup nor the side panel can restore it from storage.
+
+## Batch 07 human handoff
+
+Authenticated box signals share the relay's single pending request slot. A matching socket, request ID and reply type are required. Only the extension UI can resume a waiting task. Help and completion discard the grant and outstanding references before presenting an alert. Waiting survives navigation. Completion requires releasing the selection. The worker restores a stored hold only for the same selected tab and never restores an automatic grant.
+
+Desktop alerts use fixed messages. Notification clicks recheck the current alert ID and selected tab before requesting focus. A click grants no access. No arbitrary agent text or page contents are included in the alert.

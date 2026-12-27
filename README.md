@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 06** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots and opt-in actions. See the [architecture and roadmap](docs/architecture.md).
+**Batch 07** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -112,6 +112,24 @@ Never send secrets through these tools. The relay receives proposed values befor
 **Privacy:** The code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
 
 The grant ends after 30 minutes or 10 minutes idle, whichever comes first. Reloads, detected navigation, disconnects, extension restarts and tab closure revoke it. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
+
+## Hand off a task
+
+Reload the updated extension, restart the local server and reconnect the MCP client. Use the authenticated setup above. These tools work even when browser actions are disabled.
+
+- `box_request_help` accepts a single `reason` of `captcha`, `login`, `verification`, `payment` or `guidance`. It revokes background access and enters `waiting`.
+- `box_status` reports `manual`, `running`, `paused`, `waiting` or `completed` when the selected extension is available. Wait for explicit user resumption before requesting another snapshot.
+- `box_complete` reports task completion and locks the selection. **View results** focuses the tab. Release it before starting another task.
+
+During background reads and scrolls, common CAPTCHA, password, verification and payment markers can trigger a handoff automatically. Detection is best effort, runs only on requests and does not solve challenges. Use **Take over** or click the alert to focus the tab. Sign in or complete verification directly on the site. **Resume agent in manual mode** permits a fresh reviewed snapshot. Tell the agent to continue if its client has stopped. Re-enable automatic reading separately.
+
+### Check desktop alerts
+
+1. Box a test page, connect the extension and switch to a different tab.
+2. Ask the agent to call `box_request_help` with reason `guidance`. Check that focus stays put and the toolbar shows **!**.
+3. Click the desktop alert or **Take over**. Confirm the agent cannot read the page until you resume. After resuming, ask it to check `box_status` and report completion with `box_complete`.
+
+Firefox and Chromium builds request notification permission for reviews, handoffs and completion. Desktop messages contain no site details or agent-provided text. Desktop delivery depends on browser and OS settings. Use the badge and panel if alerts are suppressed or on the experimental Safari target.
 
 ### Browser regression test
 
