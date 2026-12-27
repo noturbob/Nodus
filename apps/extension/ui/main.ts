@@ -8,20 +8,22 @@ document.body.insertAdjacentHTML(
   "afterbegin",
   `
 <header class="flex items-center gap-2">
-<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3448cd" stroke-width="4"><path d="M5 27V10a5 5 0 0 1 10 0v12a5 5 0 0 0 10 0V5"/></svg>
+<svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#136552" stroke-width="4"><path d="M5 27V10a5 5 0 0 1 10 0v12a5 5 0 0 0 10 0V5"/></svg>
 <strong class="text-xl tracking-tight">Nodus</strong>
-<span class="ml-auto text-xs text-slate-600">Local MCP</span>
+<span id="health" class="ml-auto">Offline</span>
 </header>
 <main hidden>
-<svg id="drawing" class="my-3 w-full" viewBox="0 0 312 110" aria-hidden="true">
-<defs><pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".8" fill="#aab7eb"/></pattern></defs>
-<rect width="312" height="110" rx="14" fill="#eef1ff"/>
-<rect width="312" height="110" rx="14" fill="url(#dots)"/>
-<g stroke="#3448cd" stroke-width="2" stroke-linejoin="round">
-<path fill="#bbc6ff" d="M74 84V39Q74 32 81 32H124L133 41H224Q231 41 231 48V84Z"/>
-<path fill="white" d="M83 86V49H143L153 37H200L210 49H239V86Z"/>
-<path d="M96 63H134M96 72H122" stroke="#afbaf5"/>
-<g id="tab" fill="#3448cd"><rect x="151" y="23" width="62" height="52" rx="8"/><path d="M172 49H192M182 39V59" stroke="white" stroke-width="3"/></g>
+<svg id="drawing" class="w-full" viewBox="0 0 320 120" aria-hidden="true">
+<defs><pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".9" fill="#90b7a5"/></pattern></defs>
+<rect width="320" height="120" rx="16" fill="#d6ece1"/><rect width="320" height="120" rx="16" fill="url(#dots)"/>
+<g stroke="#123d33" stroke-width="2" stroke-linejoin="round">
+<rect x="102" y="28" width="138" height="76" rx="8" fill="#9bc9b7"/>
+<rect x="86" y="17" width="138" height="76" rx="8" fill="#fffef7"/>
+<path d="M86 38h138M96 28h4m4 0h4m4 0h4" stroke-linecap="round"/>
+<rect x="129" y="23" width="48" height="15" rx="3" fill="#ffc062"/>
+<path d="M101 54h50m-50 10h73m-73 10h36" stroke="#7a998e" stroke-width="4" stroke-linecap="round"/>
+<path d="M179 55l39 14-16 5 8 14-8 5-8-15-10 12Z" fill="#ffc062"/>
+<path d="M61 44v14m-7-7h14m190 13v20m-10-10h20" stroke-linecap="round"/>
 </g></svg>
 <h1 class="text-2xl font-semibold tracking-tight"></h1>
 <p id="hint" class="mt-1 mb-5 text-sm text-slate-600"></p>
@@ -166,6 +168,15 @@ async function refreshRelay() {
     "relay",
   ]);
   const { agentKey } = await browser.storage.local.get("agentKey");
+  const health = get("#health");
+  health.dataset.live = String(!!relayEnabled && relay === "online");
+  health.textContent = !relayEnabled
+    ? "Offline"
+    : relay === "online"
+      ? "Online"
+      : relay === "unverified"
+        ? "Check key"
+        : "Connecting";
   const agent = keyFormat.exec(String(agentKey));
   get("#remember").hidden = !!agent;
   get("#forget").hidden = !agent;
@@ -287,6 +298,7 @@ const modes = {
 let approvalId: string | undefined;
 function renderSession(view?: SessionView) {
   if (!view) return;
+  get("#session").dataset.mode = view.mode;
   get("#mode").textContent = modes[view.mode];
   const notice = get("#sessionNotice");
   notice.hidden = !view.notice;

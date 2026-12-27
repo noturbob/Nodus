@@ -1,42 +1,135 @@
 @import "tailwindcss";
-html,
-body {
-  background: #fff;
+:root {
   color-scheme: light;
+  --ink: #123d33;
+  --green: #11614e;
+  --line: #d1ded8;
+  background: #fafbf7;
 }
 body {
-  color: #182146;
-  font: 15px / 1.5 system-ui;
-  padding: 20px;
-  max-width: 440px;
+  background: #fafbf7;
+  color: var(--ink);
+  font: 14px / 1.45 system-ui;
+  padding: 16px;
+  max-width: 460px;
   margin: auto;
+  overflow-wrap: anywhere;
 }
 .popup {
   width: 352px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+header {
+  padding-bottom: 14px;
+}
+#health {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 4px 10px;
+  background: white;
+}
+#health::before {
+  content: "";
+  height: 7px;
+  width: 7px;
+  background: #a2aaa6;
+  border-radius: 50%;
+}
+#health[data-live="true"]::before {
+  background: #16885b;
+}
+#drawing {
+  margin-bottom: 14px;
+}
+h1 {
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+#hint {
+  color: #4a645c;
+  margin-bottom: 14px;
 }
 button {
   width: 100%;
   padding: 11px;
-  border-radius: 10px;
-  background: #3448cd;
+  border-radius: 11px;
+  background: var(--green);
   color: white;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 650;
+  transition: background 0.15s;
 }
 .secondary {
-  background: #eef1ff;
-  color: #25379d;
-  margin-top: 9px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  margin-top: 8px;
 }
 button:hover {
   filter: brightness(0.94);
 }
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 :focus-visible {
-  outline: 3px solid #dd7114;
+  outline: 3px solid #cf701b;
   outline-offset: 2px;
 }
-.selected #tab {
-  transform: translate(-6px, 9px);
-  fill: #177456;
-  stroke: #177456;
+aside,
+#session,
+#pairing {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 14px;
+}
+aside {
+  border-top: 4px solid #db8c2c;
+}
+#session[data-mode="running"] {
+  background: #e2f4e9;
+}
+#session[data-mode="waiting"] {
+  border-color: #db8c2c;
+}
+#stop {
+  font-size: 12px;
+}
+pre {
+  color: #182e28;
+  background: #f1f5f2;
+  padding: 8px;
+  unicode-bidi: plaintext;
+}
+input {
+  background: white;
+  border-color: #9bb0a8;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+footer {
+  border-color: var(--line);
+  color: #446057;
+}
+#pairDigits {
+  color: var(--green);
+}
+#pairInfo:empty,
+#relayHelp:empty,
+[role="alert"]:empty {
+  display: none;
+}
+#events li {
+  border-left: 2px solid #9bc9b7;
+  padding-left: 8px;
 }
