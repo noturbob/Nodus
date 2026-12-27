@@ -53,3 +53,11 @@ The UI receives a session-storage projection with mode, deadline, notices and bo
 Authenticated box signals share the relay's single pending request slot. A matching socket, request ID and reply type are required. Only the extension UI can resume a waiting task. Help and completion discard the grant and outstanding references before presenting an alert. Waiting survives navigation. Completion requires releasing the selection. The worker restores a stored hold only for the same selected tab and never restores an automatic grant.
 
 Desktop alerts use fixed messages. Notification clicks recheck the current alert ID and selected tab before requesting focus. A click grants no access. No arbitrary agent text or page contents are included in the alert.
+
+## Batch 08 local pairing
+
+The launcher owns a loopback listener. A single connected extension can initiate an in-memory registration. Each registration gets a fresh device ID, an eight-digit code and a five-minute deadline. Five failed attempts cancel the registration. Claiming a code consumes it and binds one pending HTTP request to the issuing socket. The extension must approve its request ID before the original deadline or 60 seconds, whichever comes first. The six-digit terminal number helps the user recognize the claim. The client name is not verified.
+
+Only the claiming terminal receives the random 32-byte bearer credential. The extension receives pairing state and expiry. The MCP route checks the credential on every request and associates pending calls with a revocation signal. A single paired connection can use only the tools enabled at startup. Static server tokens disable pairing to avoid overlapping grants. Status remains accessible locally without a credential.
+
+Registration is temporary. Disconnect, additional browser connections, explicit revocation, launcher exit and expiry invalidate the grant. Revocation cannot reverse an action already dispatched. The local model assumes a trusted machine and a trusted relay. Hosted OAuth, persistent device accounts and multi-agent routing are outside this implementation.

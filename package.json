@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "pair": "node apps/server/src/pair.ts",
     "test:browser": "pnpm build:chrome && node scripts/test-actions.mjs",
     "mcp:status": "node apps/server/src/status.ts",
     "build": "turbo run build",

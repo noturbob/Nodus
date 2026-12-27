@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 07** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and a shared protocol version. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
+**Batch 08** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -13,10 +13,9 @@ pnpm install --frozen-lockfile
 pnpm check
 pnpm build:all
 node scripts/check-browsers.mjs
-pnpm --filter @nodus/server start
 ```
 
-Visit http://127.0.0.1:8787/health to check the server. Set PORT in your shell to override the default.
+Load the extension before pairing. The pairing launcher starts and stops its own relay.
 
 ## Load a desktop build
 
@@ -33,6 +32,23 @@ Firefox and Chromium received local smoke tests. Other browsers are compatibilit
 
 Use `pnpm dev:firefox`, `pnpm dev:chrome` or `pnpm dev:edge` for development. `pnpm dev:safari` produces a development build without launching Safari. Use the production build for conversion.
 
+## Pair a local coding agent
+
+Stop any existing Nodus server on port 8787. Open a trusted workspace and use one of these commands from the Nodus root.
+
+- `pnpm pair codex` launches Codex with snapshots and handoffs.
+- `pnpm pair claude` launches Claude Code with the same access.
+- `pnpm pair codex --actions` or `pnpm pair claude --actions` also enables reviewed interactions.
+- `pnpm pair check` tests MCP discovery and exits without opening an agent.
+
+1. Open Nodus in one browser. Click **Connect** if needed, wait for the local relay, then click **Pair an agent**.
+2. Enter the eight-digit code in the terminal prompt within five minutes. Keep it out of chat. The code works once and is canceled after five wrong attempts.
+3. Compare the six-digit number in your terminal with the number in Nodus. Check the client and access shown. Approve within one minute only if everything matches. Otherwise choose **Deny**.
+4. Select a tab and ask the agent to call `browser_status` and `browser_snapshot`. Sharing and background access still require separate decisions.
+5. **Revoke access** cancels the credential and pending calls. To pair again, exit the current launcher and repeat the steps. Agent exit, relay disconnection, a second browser connection or a 30-minute timeout also ends pairing. Closing a box releases that tab without revoking the paired agent.
+
+Install the chosen CLI first. The launcher passes MCP configuration for this invocation and supplies a temporary credential in the child environment. It does not write a key or edit global agent configuration. Child processes may inherit the credential. Use only trusted clients and projects. Client labels are self-reported. Local pairing does not authenticate a publisher or enable hosted chat access.
+
 ## Try Boxed Mode locally
 
 1. Open the popup on a website. Choose **Box this tab** or select **Open new boxed tab**. The new tab opens google.com in the background.
@@ -43,7 +59,7 @@ The extension remembers one tab ID in session storage. It uses `activeTab` and `
 
 ## Test the local relay
 
-Start the server on the default port and select **Connect** in the popup. The side panel should also show **Local relay connected**. Stop the server to see the retry state, then restart it. **Disconnect** cancels retries without releasing the selected tab. The opt-in resets when Chrome restarts.
+For standalone diagnostics, run `pnpm --filter @nodus/server start` and select **Connect** in the popup. The side panel should also show **Local relay connected**. Stop the server to see the retry state, then restart it. **Disconnect** cancels retries without releasing the selected tab. The opt-in resets when Chrome restarts.
 
 The extension uses `ws://127.0.0.1:8787/relay` even if you override the server port. The relay exchanges a protocol version, heartbeats, request IDs and selection status. Page text crosses the relay only after one-time approval or during an enabled background session. The extension never sends tab IDs or the MCP bearer token. Relay connectivity is separate from agent authorization.
 
@@ -61,7 +77,7 @@ Ask the client to call `browser_status`. The tool returns `idle` when connected 
 
 Any local process can query this status while connected. Keep the endpoint on loopback. Hosted chat clients cannot reach it. Browser actions are disabled by default.
 
-## Share one snapshot with Codex
+## Alternative manual token setup for Codex
 
 Rebuild the extension, reload it and stop the previous server. In a trusted shell, generate a temporary token and start the server and Codex with the same environment. The token must be at least 32 characters. Keep it out of chat, source control and command arguments.
 
@@ -87,7 +103,7 @@ Only use this preview on a trusted computer. The token gates the MCP tool, but t
 
 ## Enable reviewed actions
 
-Follow the Codex setup above, replacing the server start line with `NODUS_ALLOW_ACTIONS=1 node apps/server/dist/index.js &`. Start a fresh client session for tool discovery. Leave this variable unset to keep the server read-only.
+Use the pairing launcher with `--actions`. For manual token mode, follow the Codex setup above, replacing the server start line with `NODUS_ALLOW_ACTIONS=1 node apps/server/dist/index.js &`. Start a fresh client session for tool discovery. Leave this variable unset to keep the server read-only.
 
 1. Open a harmless test page in the foreground, box it, and share a snapshot. A snapshot includes a `snapshotId` and references such as `[e1 textbox] Query`.
 2. Ask the agent to perform one action. Open Nodus on the boxed page and choose **Review action**. Check the displayed site, target and any proposed text before selecting **Approve once** or **Deny**.

@@ -56,7 +56,7 @@ document.body.insertAdjacentHTML(
 </section>
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
-<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p class="mb-2">Connect to share tab selection status with local MCP clients.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
+<footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p class="mb-2">Start pnpm pair codex or pnpm pair claude in the Nodus workspace, then connect.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
 <div id="pairing" hidden class="mt-3 text-sm text-slate-800">
 <p id="pairInfo" role="status"></p>
 <output id="pairDigits" class="block text-center font-mono text-2xl font-bold tracking-widest text-indigo-800"></output>
@@ -314,7 +314,7 @@ function renderPair(info?: PairView) {
     : "";
   get("#pairInfo").textContent =
     state === "code"
-      ? "Run pnpm pair codex or pnpm pair claude in the Nodus workspace. Enter this code in your terminal."
+      ? "Enter this code in the terminal that started pairing. Keep it out of chat."
       : confirm
         ? `Request from ${info?.client}. ${scope}. Approve only if your terminal shows this number.`
         : paired
