@@ -138,6 +138,12 @@ All six tools take the latest `snapshotId`.
 
 Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. Clicks, typing and navigation require foreground approval. The extension does not enforce a network sandbox.
 
+## Firefox site access
+
+If Firefox reports missing host permission, select the boxed tab, wait for the website to finish loading, close any old popup and click the Nodus toolbar icon on that page. Retry the preview before the request expires. Opening the sidebar or creating a background tab does not grant access to the new document.
+
+For Google, **Google site access → Allow Google access** requests optional browser permission for HTTPS google.com and www.google.com across tabs. You can remove it in the same menu. The agent still needs a selected tab and approval. Other websites continue to use temporary toolbar access.
+
 ## Use a remembered agent directly
 
 1. In the Codex session that started the relay, check that Nodus appears in the MCP tool list. Only one local agent process can own port 8787 at a time. If `browser_status` reports `port_busy`, close the other agent or standalone relay. Nodus retries every two seconds. A browser connection and a fresh page grant are still required.

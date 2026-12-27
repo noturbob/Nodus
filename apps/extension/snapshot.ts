@@ -4,6 +4,7 @@ import { browser } from "wxt/browser";
 import { alerts } from "./alerts";
 import { page } from "./page";
 import { type SessionView, session } from "./session";
+import { accessHint, missingHost } from "./sites";
 import { hostedOrigin } from "./trust";
 
 function scripting() {
@@ -178,6 +179,9 @@ export function approvals() {
         shared = pending ? { id, tab } : undefined;
         if (pending) finish(text);
         activity.start(tab, anchor);
+      } catch (error) {
+        if (missingHost(error)) throw new Error(accessHint);
+        throw error;
       } finally {
         arming = undefined;
       }
@@ -369,7 +373,9 @@ export function approvals() {
         req.preview ??= frame.result;
         return req.preview;
       } catch (error) {
-        if (current === req) finish();
+        const denied = missingHost(error);
+        if (current === req && (execute || !denied)) finish();
+        if (denied) throw new Error(accessHint);
         throw error;
       }
     },

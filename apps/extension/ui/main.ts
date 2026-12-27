@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import type { SessionView } from "../session";
+import { accessHint, googleOrigins } from "../sites";
 import { hostedOrigin, keyFormat } from "../trust";
 import { panelControl } from "./panel";
 import "./style.css";
@@ -62,6 +63,12 @@ document.body.insertAdjacentHTML(
 <button id="view">View boxed tab</button>
 <button id="release" class="secondary">Release tab</button>
 </section>
+<details hidden id="googleAccess" class="mt-3 text-xs">
+<summary>Google site access</summary>
+<p class="mt-2">Optional browser permission for google.com and www.google.com across tabs until removed. Nodus still controls only the selected tab. Other sites require the toolbar icon.</p>
+<button id="googleToggle" class="secondary" disabled>Allow Google access</button>
+<p role="status" id="googleStatus"></p>
+</details>
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
 <footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p id="relayHelp" class="mb-2">Start pnpm pair codex or pnpm pair claude in the Nodus workspace, then connect.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
@@ -106,15 +113,51 @@ function render(id?: number) {
   get("section").hidden = !selected;
   get("h1").textContent = selected ? "One tab selected" : "Boxed Mode";
   get("#hint").textContent = selected
-    ? "Switch tabs freely. Releasing the tab leaves it open."
+    ? "For first access, click the Nodus toolbar icon on the boxed page after it loads."
     : "New boxes open google.com in the background.";
   document.body.classList.toggle("selected", selected);
 }
 function run(job: () => Promise<void>) {
   alertText.textContent = "";
   job().catch((error) => {
+    if (error.message === accessHint)
+      get<HTMLDetailsElement>("#googleAccess").open = true;
     alertText.textContent = error.message;
   });
+}
+if (
+  browser.runtime
+    .getManifest()
+    .optional_host_permissions?.includes(googleOrigins[0])
+) {
+  const permission = { origins: googleOrigins };
+  const toggle = get<HTMLButtonElement>("#googleToggle");
+  const status = get("#googleStatus");
+  get("#googleAccess").hidden = false;
+  async function refresh() {
+    const granted = await browser.permissions.contains(permission);
+    toggle.textContent = granted
+      ? "Remove Google access"
+      : "Allow Google access";
+    toggle.disabled = false;
+    toggle.onclick = () =>
+      run(async () => {
+        toggle.disabled = true;
+        try {
+          const ok = await (granted
+            ? browser.permissions.remove(permission)
+            : browser.permissions.request(permission));
+          status.textContent = ok
+            ? granted
+              ? "Access removed."
+              : "Access granted. Retry your request."
+            : "Permission unchanged.";
+        } finally {
+          await refresh();
+        }
+      });
+  }
+  run(refresh);
 }
 async function send(action: string) {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });

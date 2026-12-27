@@ -1,5 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
+import { googleOrigins } from "./sites";
 
 const hosted = process.env.NODUS_ORIGIN ?? "";
 if (
@@ -14,6 +15,9 @@ export default defineConfig({
     define: { __NODUS_ORIGIN__: JSON.stringify(hosted) },
   }),
   manifest: ({ browser, mode }) => ({
+    ...(browser === "safari"
+      ? {}
+      : { optional_host_permissions: googleOrigins }),
     permissions:
       browser === "safari"
         ? ["storage", "alarms", "activeTab", "scripting"]
