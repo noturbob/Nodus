@@ -11,3 +11,52 @@ export const snapshotLimit = 8000;
 export const snapshotTimeout = 45000;
 export const snapshotRequest = /^snapshot:([a-f0-9-]{36})$/;
 export const snapshotReply = /^snapshot:([a-f0-9-]{36}):([\s\S]{0,8000})$/;
+
+export type Action = { snapshotId: string } & (
+  | { kind: "click"; ref: string }
+  | { kind: "fill"; ref: string; value: string }
+  | { kind: "scroll"; pixels: number }
+  | { kind: "navigate"; url: string }
+);
+export const actionFrame = /^action:([a-f0-9-]{36}):(.{1,16000})$/;
+export const actionResult = /^result:([a-f0-9-]{36}):(done|blocked|unknown)$/;
+export function parseAction(json: string): Action | undefined {
+  try {
+    const a = JSON.parse(json);
+    if (
+      typeof a?.snapshotId !== "string" ||
+      !/^([a-f0-9-]{36})$/.test(a.snapshotId)
+    )
+      return;
+    const ref = typeof a.ref === "string" && /^e[1-9]\d{0,3}$/.test(a.ref);
+    switch (a.kind) {
+      case "click":
+        if (ref) return a;
+        break;
+      case "fill":
+        if (ref && typeof a.value === "string" && a.value.length <= 1000)
+          return a;
+        break;
+      case "scroll":
+        if (
+          Number.isInteger(a.pixels) &&
+          a.pixels !== 0 &&
+          Math.abs(a.pixels) <= 2000
+        )
+          return a;
+        break;
+      case "navigate": {
+        if (typeof a.url !== "string" || a.url.length > 2048) return;
+        const url = new URL(a.url);
+        if (
+          ["http:", "https:"].includes(url.protocol) &&
+          !url.username &&
+          !url.password
+        )
+          return a;
+      }
+    }
+  } catch {
+    return;
+  }
+}

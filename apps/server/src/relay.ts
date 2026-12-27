@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
+  type Action,
+  actionResult,
   heartbeatMs,
   snapshotReply,
   snapshotTimeout,
@@ -17,13 +19,14 @@ export class Relay {
     result: Promise<Status>;
   };
 
-  private read?: {
+  private review?: {
     socket: WebSocket;
     id: string;
+    action: boolean;
     finish: (text?: string) => void;
   };
-  async snapshot(signal: AbortSignal) {
-    if (signal.aborted || this.clients.size !== 1 || this.read) return;
+  async request(signal: AbortSignal, action?: Action) {
+    if (signal.aborted || this.clients.size !== 1 || this.review) return;
     const [socket] = this.clients;
     const id = randomUUID();
     const { promise, resolve } = Promise.withResolvers<string | undefined>();
@@ -32,25 +35,27 @@ export class Relay {
     const finish = (text?: string) => {
       clearTimeout(timer);
       signal.removeEventListener("abort", cancel);
-      this.read = undefined;
+      this.review = undefined;
       if (!text && socket.readyState === 1) socket.send(`cancel:${id}`);
       resolve(text);
     };
-    this.read = { socket, id, finish };
+    this.review = { socket, id, finish, action: !!action };
     signal.addEventListener("abort", cancel, { once: true });
-    socket.send(`snapshot:${id}`);
+    socket.send(
+      action ? `action:${id}:${JSON.stringify(action)}` : `snapshot:${id}`,
+    );
     return promise;
   }
 
   attach(socket: WebSocket) {
     this.clients.add(socket);
-    this.read?.finish();
+    this.review?.finish();
     this.pending?.finish("multiple");
     const timer = setTimeout(() => socket.terminate(), heartbeatMs * 3);
     socket.on("close", () => {
       clearTimeout(timer);
       this.clients.delete(socket);
-      if (this.read?.socket === socket) this.read.finish();
+      if (this.review?.socket === socket) this.review.finish();
       if (this.pending?.socket === socket) this.pending.finish("offline");
     });
     socket.on("message", (frame, binary) => {
@@ -60,10 +65,15 @@ export class Relay {
         socket.send("pong");
         return;
       }
-      const reply = snapshotReply.exec(text);
+      const result = actionResult.exec(text);
+      const reply = result ?? snapshotReply.exec(text);
       if (reply) {
-        if (this.read?.socket === socket && reply[1] === this.read.id)
-          this.read.finish(reply[2]);
+        if (
+          this.review?.socket === socket &&
+          reply[1] === this.review.id &&
+          this.review.action === !!result
+        )
+          this.review.finish(reply[2]);
         return;
       }
       const match = statusResponse.exec(text);

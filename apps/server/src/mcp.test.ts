@@ -99,6 +99,7 @@ test("snapshot requires a bearer token and a matching one-shot response", {
     );
     const tools = (await client.listTools()).tools.map((x) => x.name);
     assert.equal(tools.includes("browser_snapshot"), auth === token);
+    assert.equal(tools.includes("browser_click"), false);
     const read = () =>
       client.callTool({ name: "browser_snapshot", arguments: {} });
     if (auth === token) {
@@ -119,4 +120,61 @@ test("snapshot requires a bearer token and a matching one-shot response", {
     }
     await client.close();
   }
+});
+
+test("actions require opt-in, authorization, strict arguments and a matching result", {
+  timeout: 8000,
+}, async (t) => {
+  const token = crypto.randomUUID();
+  const app = createApp(token, true);
+  const address = await app.listen({ host: "127.0.0.1", port: 0 });
+  const socket = new WebSocket(
+    `${address.replace("http:", "ws:")}/relay`,
+    relayProtocol,
+    { origin: `chrome-extension://${"a".repeat(32)}` },
+  );
+  t.after(async () => {
+    socket.terminate();
+    await app.close();
+  });
+  await once(socket, "message");
+  const client = new Client({ name: "actions", version: "1" });
+  t.after(() => client.close());
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL("/mcp", address), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  const snapshotId = crypto.randomUUID();
+  const click = { name: "browser_click", arguments: { snapshotId, ref: "e1" } };
+  assert.equal(
+    (
+      await client.callTool({
+        ...click,
+        arguments: { ...click.arguments, tabId: 3 },
+      })
+    ).isError,
+    true,
+  );
+  assert.equal(
+    (
+      await client.callTool({
+        name: "browser_navigate",
+        arguments: { snapshotId, url: "javascript:alert(1)" },
+      })
+    ).isError,
+    true,
+  );
+  const frame = once(socket, "message");
+  const result = client.callTool(click);
+  const message = String((await frame)[0]);
+  assert.match(message, /^action:/);
+  const id = message.split(":")[1];
+  assert.deepEqual(JSON.parse(message.slice(44)), {
+    ...click.arguments,
+    kind: "click",
+  });
+  socket.send(`snapshot:${id}:done`);
+  socket.send(`result:${id}:blocked`);
+  assert.equal((await result).isError, true);
 });

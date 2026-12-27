@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { parseAction } from "@nodus/protocol";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Relay } from "./relay.ts";
@@ -8,6 +9,7 @@ export function registerMcp(
   app: FastifyInstance,
   relay: Relay,
   token?: string,
+  actions = false,
 ) {
   app.post("/mcp", { bodyLimit: 65536 }, async (req, reply) => {
     // This preview is for local native clients only. No browser-origin requests.
@@ -32,7 +34,7 @@ export function registerMcp(
       async () => {
         const status = await relay.status();
         return {
-          content: [{ type: "text", text: status }],
+          content: [{ type: "text" as const, text: status }],
           structuredContent: { status },
         };
       },
@@ -42,6 +44,59 @@ export function registerMcp(
       token.length >= 32 &&
       req.headers.authorization === `Bearer ${token}`
     ) {
+      if (actions) {
+        const snapshotId = z.uuid();
+        const ref = z.string().regex(/^e[1-9]\d{0,3}$/);
+        const inputs = {
+          click: z.strictObject({ snapshotId, ref }),
+          fill: z.strictObject({
+            snapshotId,
+            ref,
+            value: z.string().max(1000),
+          }),
+          scroll: z.strictObject({
+            snapshotId,
+            pixels: z.int().min(-2000).max(2000),
+          }),
+          navigate: z.strictObject({ snapshotId, url: z.url().max(2048) }),
+        };
+        for (const [kind, inputSchema] of Object.entries(inputs)) {
+          server.registerTool(
+            `browser_${kind}`,
+            {
+              description: `Request one user-approved ${kind} in the boxed tab using the latest shared snapshot. Use listed refs only, ordinary text fields, non-submit controls and same-origin URLs. Scroll by signed pixels. Refresh after each action. Never retry automatically.`,
+              inputSchema,
+              annotations: {
+                readOnlyHint: false,
+                destructiveHint: true,
+                idempotentHint: false,
+                openWorldHint: true,
+              },
+            },
+            async (args: unknown, extra: { signal: AbortSignal }) => {
+              const action = parseAction(
+                JSON.stringify({ ...(args as object), kind }),
+              );
+              const outcome = action
+                ? await relay.request(
+                    AbortSignal.any([extra.signal, disconnected.signal]),
+                    action,
+                  )
+                : "blocked";
+              const text =
+                outcome === "done"
+                  ? "Action dispatched. Request a fresh snapshot."
+                  : outcome === "blocked"
+                    ? "Blocked, declined or stale. Check the tab with the user."
+                    : "Action unconfirmed. Check the page before proceeding. Do not retry.";
+              return {
+                isError: outcome !== "done",
+                content: [{ type: "text" as const, text }],
+              };
+            },
+          );
+        }
+      }
       server.registerTool(
         "browser_snapshot",
         {
@@ -51,11 +106,11 @@ export function registerMcp(
           annotations: { readOnlyHint: true, openWorldHint: true },
         },
         async (_, extra) => {
-          const text = await relay.snapshot(
+          const text = await relay.request(
             AbortSignal.any([extra.signal, disconnected.signal]),
           );
           return text
-            ? { content: [{ type: "text", text }] }
+            ? { content: [{ type: "text" as const, text }] }
             : {
                 isError: true,
                 content: [

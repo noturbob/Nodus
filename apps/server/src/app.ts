@@ -4,10 +4,10 @@ import Fastify from "fastify";
 import { registerMcp } from "./mcp.ts";
 import { Relay } from "./relay.ts";
 
-export function createApp(token?: string) {
+export function createApp(token?: string, actions = false) {
   const app = Fastify();
   const relay = new Relay();
-  registerMcp(app, relay, token);
+  registerMcp(app, relay, token, actions);
   app.get("/health", async () => ({
     status: "ok",
     protocolVersion: PROTOCOL_VERSION,
