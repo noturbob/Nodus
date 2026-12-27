@@ -57,6 +57,14 @@ document.body.insertAdjacentHTML(
 </main>
 <p role="alert" class="mt-2 text-sm text-red-800"></p>
 <footer class="mt-3 border-t border-slate-200 pt-4 text-xs text-slate-600"><p class="mb-2">Connect to share tab selection status with local MCP clients.</p><div class="flex items-center justify-between"><span role="status" id="relay">Local relay offline</span><button id="toggle" class="w-auto! px-3! py-2!" disabled>Connect</button></div>
+<div id="pairing" hidden class="mt-3 text-sm text-slate-800">
+<p id="pairInfo" role="status"></p>
+<output id="pairDigits" class="block text-center font-mono text-2xl font-bold tracking-widest text-indigo-800"></output>
+<p id="pairExpiry" class="text-center text-xs"></p>
+<button id="pairStart" class="secondary">Pair an agent</button>
+<button id="pairApprove" hidden class="mt-2">Numbers match · Approve</button>
+<button id="pairCancel" hidden class="secondary">Cancel</button>
+</div>
 <button hidden class="secondary" id="panel">Open side panel</button></footer>`,
 );
 
@@ -152,6 +160,7 @@ async function refreshRelay() {
   get("#relay").textContent = relayEnabled
     ? (labels[String(relay)] ?? labels.connecting)
     : labels.offline;
+  get("#pairing").hidden = relay !== "online" || !relayEnabled;
   toggle.textContent = relayEnabled ? "Disconnect" : "Connect";
   toggle.onclick = () =>
     run(() => browser.storage.session.set({ relayEnabled: !relayEnabled }));
@@ -269,5 +278,67 @@ browser.storage.session.onChanged.addListener((changes) => {
 run(async () =>
   renderSession(
     (await browser.storage.session.get("session")).session as SessionView,
+  ),
+);
+
+type PairView = {
+  state: "idle" | "code" | "confirm" | "paired" | "error";
+  id?: string;
+  client?: string;
+  confirmation?: string;
+  code?: string;
+  actions?: boolean;
+  expires?: number;
+  message?: string;
+};
+function renderPair(info?: PairView) {
+  const state = info?.state ?? "idle";
+  const confirm = state === "confirm";
+  const paired = state === "paired";
+  const scope = info?.actions
+    ? "Snapshots and reviewed actions"
+    : "Snapshots and handoffs";
+  get("#pairStart").hidden = confirm || paired || state === "code";
+  get("#pairApprove").hidden = !confirm;
+  get("#pairCancel").hidden = state === "idle" || state === "error";
+  get("#pairCancel").textContent = paired
+    ? "Revoke access"
+    : confirm
+      ? "Deny"
+      : "Cancel";
+  get("#pairDigits").textContent = confirm
+    ? (info?.confirmation ?? "")
+    : (info?.code ?? "");
+  get("#pairExpiry").textContent = info?.expires
+    ? `Expires at ${new Date(info.expires).toLocaleTimeString()}`
+    : "";
+  get("#pairInfo").textContent =
+    state === "code"
+      ? "Run pnpm pair codex or pnpm pair claude in the Nodus workspace. Enter this code in your terminal."
+      : confirm
+        ? `Request from ${info?.client}. ${scope}. Approve only if your terminal shows this number.`
+        : paired
+          ? `Agent paired · ${scope}`
+          : (info?.message ?? "");
+  get("#pairApprove").onclick = () => pair("approve", info?.id);
+}
+function pair(operation: string, requestId?: string) {
+  run(async () => {
+    const result = await browser.runtime.sendMessage({
+      action: "pair",
+      operation,
+      requestId,
+    });
+    if (result.error) throw new Error(result.error);
+  });
+}
+get("#pairStart").onclick = () => pair("start");
+get("#pairCancel").onclick = () => pair("revoke");
+browser.storage.session.onChanged.addListener((changes) => {
+  if (changes.pairing) renderPair(changes.pairing.newValue as PairView);
+});
+run(async () =>
+  renderPair(
+    (await browser.storage.session.get("pairing")).pairing as PairView,
   ),
 );

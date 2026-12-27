@@ -15,6 +15,12 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   const store = browser.storage.session;
   const alarm = "relay-recovery";
   let socket: WebSocket | undefined;
+  let pairingId: string | undefined;
+  function resetPairing() {
+    pairingId = undefined;
+    void store.remove("pairing");
+  }
+  resetPairing();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let enabled = false;
@@ -28,6 +34,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     function failed() {
       if (socket !== ws) return;
       socket = undefined;
+      resetPairing();
       reads.cancel();
       clearTimeout(timer);
       ws.close();
@@ -41,6 +48,23 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
       if (expected !== "ready" && typeof data === "string") {
+        if (data.startsWith("pair:")) {
+          try {
+            const info = JSON.parse(data.slice(5));
+            if (
+              !["idle", "error", "code", "confirm", "paired"].includes(
+                info.state,
+              )
+            )
+              return failed();
+            pairingId = info.state === "confirm" ? info.id : undefined;
+            if (info.state === "idle") reads.cancel();
+            void store.set({ pairing: info });
+          } catch {
+            failed();
+          }
+          return;
+        }
         const signal = signalFrame.exec(data);
         if (signal) {
           const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;
@@ -111,6 +135,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       clearTimeout(timer);
       const old = socket;
       socket = undefined;
+      resetPairing();
       reads.cancel();
       old?.close();
       failures = 0;
@@ -127,4 +152,15 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   void store
     .get("relayEnabled")
     .then(({ relayEnabled }) => configure(relayEnabled === true));
+
+  return (operation: string, id?: string) => {
+    if (!enabled || socket?.readyState !== WebSocket.OPEN)
+      throw new Error("Connect to the relay first.");
+    if (operation === "approve" && (!id || pairingId !== id))
+      throw new Error("This pairing request expired.");
+    if (operation === "revoke") reads.cancel();
+    socket.send(
+      operation === "approve" ? `pair:approve:${id}` : `pair:${operation}`,
+    );
+  };
 }

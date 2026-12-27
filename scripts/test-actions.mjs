@@ -5,8 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { createApp } from "../apps/server/src/app.ts";
 
-const token = crypto.randomUUID();
-const app = createApp(token, true);
+const app = createApp(undefined, true);
 const address = await app.listen({ host: "127.0.0.1", port: 0 });
 const path = await mkdtemp(join(tmpdir(), "nodus-test-"));
 try {
@@ -50,6 +49,31 @@ try {
     await popup.click("#toggle");
     const online = () => panel.getByText("Local relay connected").waitFor();
     await online();
+    async function pair(approve) {
+      await popup.click("#pairStart");
+      await panel.waitForFunction(
+        () => document.querySelector("#pairDigits").textContent.length === 8,
+      );
+      const code = await panel.locator("#pairDigits").textContent();
+      const request = fetch(new URL("/pair", address), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client: "check", code, confirmation: "456123" }),
+      });
+      await popup.waitForSelector("#pairApprove");
+      assert.equal(await popup.locator("#pairDigits").textContent(), "456123");
+      await popup.click(approve ? "#pairApprove" : "#pairCancel");
+      return request;
+    }
+    assert.equal((await pair(false)).status, 403);
+    const { token } = await (await pair(true)).json();
+    await panel.getByText(/Agent paired/).waitFor();
+    assert.ok(token);
+    assert.ok(
+      !JSON.stringify(
+        await sw.evaluate(() => chrome.storage.session.get()),
+      ).includes(token),
+    );
 
     const read = async (name = "browser_snapshot", args = {}) =>
       (
@@ -225,6 +249,9 @@ try {
     await panel.getByText("Task complete", { exact: true }).waitFor();
     assert.equal((await read()).isError, true);
     assert.equal(await panel.locator("#resume").isVisible(), false);
+    await click("pairCancel");
+    await panel.waitForSelector("#pairStart");
+    assert.equal((await read("box_status")).isError, true);
     await click("stop");
     await panel.waitForSelector("form");
     await panel.getByText("Local relay offline").waitFor();

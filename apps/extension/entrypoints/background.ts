@@ -5,7 +5,7 @@ import { approvals } from "../snapshot";
 
 export default defineBackground(() => {
   const reads = approvals();
-  initRelay(reads);
+  const pair = initRelay(reads);
   const store = browser.storage.session;
   let queue = reads.ready;
   function enqueue(job: () => Promise<void>) {
@@ -32,6 +32,13 @@ export default defineBackground(() => {
       return true;
     }
     enqueue(async () => {
+      if (
+        msg.action === "pair" &&
+        ["start", "approve", "revoke"].includes(msg.operation)
+      ) {
+        pair(msg.operation, msg.requestId);
+        return;
+      }
       const { box } = await store.get("box");
       if (["enable", "pause", "resume", "stop"].includes(msg.action)) {
         if (typeof box !== "number" || msg.id !== box)
