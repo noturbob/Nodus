@@ -11,7 +11,7 @@ document.body.insertAdjacentHTML(
 <span class="ml-auto text-xs text-slate-600">Read-only MCP</span>
 </header>
 <main hidden>
-<svg class="my-3 w-full" viewBox="0 0 312 110" aria-hidden="true">
+<svg id="drawing" class="my-3 w-full" viewBox="0 0 312 110" aria-hidden="true">
 <defs><pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".8" fill="#aab7eb"/></pattern></defs>
 <rect width="312" height="110" rx="14" fill="#eef1ff"/>
 <rect width="312" height="110" rx="14" fill="url(#dots)"/>
@@ -28,6 +28,14 @@ document.body.insertAdjacentHTML(
 <button type="button" class="secondary" id="current">Box this tab</button>
 </form>
 <section hidden>
+<aside hidden class="mb-3 rounded-xl bg-indigo-50 p-3 text-sm">
+<strong>Snapshot requested</strong>
+<p class="my-2">Review the text before sending it to the local relay and requesting agent. It may contain private information.</p>
+<pre hidden class="mb-2 max-h-36 overflow-auto whitespace-pre-wrap break-all bg-white p-2 text-xs"></pre>
+<button id="preview">Preview text locally</button>
+<button id="share" hidden>Share once</button>
+<button id="deny" class="secondary">Deny</button>
+</aside>
 <button id="view">View boxed tab</button>
 <button id="release" class="secondary">Release tab</button>
 </section>
@@ -137,3 +145,41 @@ browser.storage.session.onChanged.addListener((changes) => {
   if (changes.relayEnabled || changes.relay) run(refreshRelay);
 });
 run(refreshRelay);
+
+const preview = get("pre");
+function renderRequest(id: unknown) {
+  const active = typeof id === "string";
+  get("aside").hidden = !active;
+  get("#drawing").classList.toggle("hidden", active);
+  preview.textContent = "";
+  preview.hidden = true;
+  get("#share").hidden = true;
+  get("#preview").hidden = false;
+  alertText.textContent = "";
+  if (!active) return;
+  for (const action of ["preview", "share", "deny"]) {
+    get(`#${action}`).onclick = () =>
+      run(async () => {
+        const result = await browser.runtime.sendMessage({
+          action,
+          readId: id,
+        });
+        if (result.error) throw new Error(result.error);
+        if (
+          result.text &&
+          (await browser.storage.session.get("readId")).readId === id
+        ) {
+          preview.textContent = result.text;
+          preview.hidden = false;
+          get("#preview").hidden = true;
+          get("#share").hidden = false;
+        }
+      });
+  }
+}
+browser.storage.session.onChanged.addListener((changes) => {
+  if (changes.readId) renderRequest(changes.readId.newValue);
+});
+run(async () =>
+  renderRequest((await browser.storage.session.get("readId")).readId),
+);

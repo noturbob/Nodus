@@ -5,7 +5,7 @@ export default defineConfig({
   manifestVersion: 3,
   vite: () => ({ plugins: [tailwindcss()] }),
   manifest: ({ browser, mode }) => ({
-    permissions: ["storage", "alarms"],
+    permissions: ["storage", "alarms", "activeTab", "scripting"],
     ...(browser === "firefox"
       ? {
           content_security_policy: {
@@ -19,7 +19,7 @@ export default defineConfig({
             gecko: {
               id: "nodus@noturbob.github.io",
               strict_min_version: "140.0",
-              data_collection_permissions: { required: ["none"] },
+              data_collection_permissions: { required: ["websiteContent"] },
             },
           },
         }

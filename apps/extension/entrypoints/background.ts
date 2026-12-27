@@ -1,9 +1,11 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { initRelay } from "../relay";
+import { approvals } from "../snapshot";
 
 export default defineBackground(() => {
-  initRelay();
+  const reads = approvals();
+  initRelay(reads);
   const store = browser.storage.session;
   let queue = Promise.resolve();
   function enqueue(job: () => Promise<void>) {
@@ -22,6 +24,13 @@ export default defineBackground(() => {
       !sender.url?.startsWith(browser.runtime.getURL("/"))
     )
       return;
+    if (["preview", "share", "deny"].includes(msg.action)) {
+      reads.handle(msg.readId, msg.action).then(
+        (text) => reply({ text }),
+        (err) => reply({ error: err.message }),
+      );
+      return true;
+    }
     enqueue(async () => {
       const { box } = await store.get("box");
       if (msg.action === "release") {

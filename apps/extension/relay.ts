@@ -1,7 +1,13 @@
-import { heartbeatMs, relayProtocol, statusRequest } from "@nodus/protocol";
+import {
+  heartbeatMs,
+  relayProtocol,
+  snapshotRequest,
+  statusRequest,
+} from "@nodus/protocol";
 import { browser } from "wxt/browser";
+import type { approvals } from "./snapshot";
 
-export function initRelay() {
+export function initRelay(reads: ReturnType<typeof approvals>) {
   const store = browser.storage.session;
   const alarm = "relay-recovery";
   let socket: WebSocket | undefined;
@@ -18,6 +24,7 @@ export function initRelay() {
     function failed() {
       if (socket !== ws) return;
       socket = undefined;
+      reads.cancel();
       clearTimeout(timer);
       ws.close();
       status("retrying");
@@ -29,6 +36,24 @@ export function initRelay() {
     ws.onclose = failed;
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
+      if (expected !== "ready" && typeof data === "string") {
+        const snapshot = snapshotRequest.exec(data);
+        if (snapshot) {
+          const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;
+          void reads.begin(
+            snapshot[1],
+            (text) => {
+              if (alive()) ws.send(`${data}:${text}`);
+            },
+            alive,
+          );
+          return;
+        }
+        if (data.startsWith("cancel:")) {
+          reads.cancel(data.slice(7));
+          return;
+        }
+      }
       const request = typeof data === "string" && statusRequest.exec(data);
       if (expected !== "ready" && request) {
         void store.get("box").then(({ box }) => {
@@ -63,6 +88,7 @@ export function initRelay() {
       clearTimeout(timer);
       const old = socket;
       socket = undefined;
+      reads.cancel();
       old?.close();
       failures = 0;
       void browser.alarms.clear(alarm);
