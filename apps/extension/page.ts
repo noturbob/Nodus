@@ -22,6 +22,7 @@ export function page(
   background: {
     anchor: string;
     deadline: number;
+    origin?: string;
     start?: "arm" | "read";
   } | null,
   privateOrigin: string,
@@ -38,10 +39,12 @@ export function page(
   if (background) {
     if (
       Date.now() >= background.deadline ||
+      (background.origin && background.origin !== location.origin) ||
       (background.start
         ? action !== null || document.visibilityState !== "visible"
-        : state.nodusAnchor?.id !== background.anchor ||
-          state.nodusAnchor.href !== location.href) ||
+        : !background.origin &&
+          (state.nodusAnchor?.id !== background.anchor ||
+            state.nodusAnchor.href !== location.href)) ||
       (action &&
         action.kind !== "scroll" &&
         action.kind !== "jump" &&

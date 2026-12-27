@@ -147,8 +147,8 @@ For Google, **Google site access → Allow Google access** requests optional bro
 ## Use a remembered agent directly
 
 1. In the Codex session that started the relay, check that Nodus appears in the MCP tool list. Only one local agent process can own port 8787 at a time. If `browser_status` reports `port_busy`, close the other agent or standalone relay. Nodus retries every two seconds. A browser connection and a fresh page grant are still required.
-2. On a normal web page, click the Nodus toolbar icon. Choose **Box this tab**, then **Allow agent to read this page**. If you created a background tab, visit it and open the toolbar popup there first.
-3. Ask the agent to summarize the boxed page using Nodus. Page text goes to the agent in MCP tool results. No manual text transfer is needed. The same button can answer a pending read and enable subsequent reads. Clicks and edits still need approval. Navigation and reconnect end access.
+2. On a normal web page, click the Nodus toolbar icon. Choose **Box this tab**, then **Allow until tab closes**. If you created a background tab, visit it and open the toolbar popup there first.
+3. Ask the agent to summarize the boxed page using Nodus. Page text goes to the agent in MCP tool results. No manual text transfer is needed. The same button can answer a pending read and enable subsequent reads. Clicks and edits still need approval. Same-origin navigation and automatic reconnection with the same verified key preserve access.
 
 If you prefer reviewing the first snapshot, use the manual flow below.
 
@@ -161,7 +161,7 @@ If you prefer reviewing the first snapshot, use the manual flow below.
 
 **Privacy** — In temporary mode the code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
 
-The grant ends after 30 minutes or 10 minutes idle, whichever comes first. Reloads, detected navigation, disconnects, extension restarts and tab closure revoke it. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
+Active reading has no idle or absolute timeout. The two-minute setup offer and individual request deadlines still expire. Remembered agents can read the same origin in the boxed tab until you close or release it, stop access, explicitly disconnect or change agents. Moving to a new origin needs fresh consent. Browser permissions, sensitive-page checks, handoffs and task completion still apply. Temporary connections remain bound to the current document and their credential lifetime. If the browser suspends a page, operations can time out. The toolbar badge shows ON during background access, II when paused, and ? for a review request. **Recent activity** lists up to eight events for the current box without page text or input values.
 
 ## Hand off a task
 

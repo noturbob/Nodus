@@ -26,6 +26,7 @@ type Request = {
   expires: number;
   send: (text: string) => void;
   preview?: string;
+  origin?: string;
   command?: Action;
   busy?: boolean;
   remembered: boolean;
@@ -34,6 +35,7 @@ export function approvals() {
   let shared: { id: string; tab: number } | undefined;
   let current: Request | undefined;
   let revision = 0;
+  let owner = "";
   let arming: number | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const store = browser.storage.session;
@@ -41,7 +43,18 @@ export function approvals() {
   const notify = alerts();
   const activity = session(
     (view) => {
-      void store.set({ session: view });
+      const savedAccess =
+        owner &&
+        view.origin &&
+        (view.mode === "running" || view.mode === "paused")
+          ? {
+              owner,
+              origin: view.origin,
+              paused: view.mode === "paused",
+              tab: activity.tab,
+            }
+          : null;
+      void store.set({ session: view, savedAccess });
       if (!current) {
         const marks = {
           running: "ON",
@@ -71,18 +84,34 @@ export function approvals() {
     request.send(request.busy && !text ? "unknown" : text);
   }
   void store.remove("readId");
-  // Restore restrictions after worker suspension, never automatic permissions.
-  const ready = store.get(["box", "session"]).then(({ box, session }) => {
-    const hold = (session as SessionView | undefined)?.hold;
-    if (hold && hold.tab === box) activity.signal(hold.tab, hold.reason);
-    else activity.publish("Manual review");
-  });
+  // Reauthenticate the remembered device before restoring a suspended worker.
+  type SavedAccess = {
+    tab: number;
+    owner: string;
+    origin: string;
+    paused: boolean;
+  };
+  let pendingRestore: SavedAccess | undefined;
+  const ready = store
+    .get(["box", "session", "savedAccess", "relayEnabled"])
+    .then(({ box, session, savedAccess, relayEnabled }) => {
+      const hold = (session as SessionView | undefined)?.hold;
+      if (hold && hold.tab === box) activity.signal(hold.tab, hold.reason);
+      else if (
+        savedAccess &&
+        relayEnabled &&
+        typeof box === "number" &&
+        (savedAccess as { tab: number }).tab === box
+      )
+        pendingRestore = savedAccess as SavedAccess;
+      else activity.publish("Manual review");
+    });
   browser.tabs.onRemoved.addListener((id) => {
     if (!activity.held && activity.tab === id) activity.stop("Page changed");
     if (shared?.tab === id) shared = undefined;
     if (current?.tab === id) finish();
   });
-  browser.tabs.onUpdated.addListener((id, change) => {
+  browser.tabs.onUpdated.addListener((id, change, tab) => {
     if (
       change.status === "loading" ||
       change.url !== undefined ||
@@ -90,7 +119,14 @@ export function approvals() {
     ) {
       if (id === arming) revision++;
       if (!activity.held && activity.tab === id) {
-        const granted = !!activity.current;
+        const grant = activity.current;
+        const url = change.url ?? tab.url;
+        if (grant?.origin && (!url || url.startsWith(grant.origin + "/"))) {
+          shared = undefined;
+          if (current?.tab === id && !current.busy) finish();
+          return;
+        }
+        const granted = !!grant;
         activity.stop(
           "Page changed",
           granted
@@ -108,11 +144,34 @@ export function approvals() {
   });
   store.onChanged.addListener((change) => {
     if (change.box && change.box.oldValue !== change.box.newValue) {
+      pendingRestore = undefined;
       activity.reset();
     }
   });
   return {
     ready,
+    connected(identity: string) {
+      if (owner && owner !== identity) activity.stop("Agent changed");
+      owner = identity;
+      const saved = pendingRestore;
+      pendingRestore = undefined;
+      if (saved && identity && saved.owner === identity)
+        activity.start(
+          saved.tab,
+          crypto.randomUUID(),
+          undefined,
+          saved.origin,
+          saved.paused,
+        );
+      else if (saved) activity.stop("Agent changed");
+    },
+    interrupted() {
+      shared = undefined;
+      finish();
+      if (!owner || !activity.current?.origin)
+        activity.stop("Relay disconnected");
+      else activity.current.query = undefined;
+    },
     async direct(tab: number, verified: () => boolean) {
       await ready;
       const pending = current;
@@ -141,6 +200,7 @@ export function approvals() {
           throw new Error(
             "Open the boxed page and click Nodus in the toolbar.",
           );
+        const origin = selected.url ? new URL(selected.url).origin : undefined;
         const anchor = crypto.randomUUID();
         const id = pending?.id ?? anchor;
         const [frame] = await scripting().executeScript({
@@ -154,6 +214,7 @@ export function approvals() {
             {
               anchor,
               deadline: Date.now() + 5000,
+              origin,
               start: pending ? "read" : "arm",
             },
             hostedOrigin,
@@ -178,7 +239,7 @@ export function approvals() {
           );
         shared = pending ? { id, tab } : undefined;
         if (pending) finish(text);
-        activity.start(tab, anchor);
+        activity.start(tab, anchor, undefined, origin);
       } catch (error) {
         if (missingHost(error)) throw new Error(accessHint);
         throw error;
@@ -201,7 +262,11 @@ export function approvals() {
       else activity.control(action, tab, code, query);
     },
     cancel(id?: string) {
-      if (!id) activity.stop("Relay disconnected");
+      if (!id) {
+        owner = "";
+        pendingRestore = undefined;
+        activity.stop("Relay disconnected");
+      }
       if (!id) shared = undefined;
       if (!id || id === current?.id) finish();
     },
@@ -252,7 +317,8 @@ export function approvals() {
               !!command,
               {
                 anchor: grant.anchor,
-                deadline: Math.min(grant.until, grant.idle, req.expires),
+                deadline: req.expires,
+                origin: grant.origin,
               },
               hostedOrigin,
             ],
@@ -337,7 +403,7 @@ export function approvals() {
       if (req.busy) throw new Error("Already executing.");
       if (action === "share" && req.preview && !req.command) {
         shared = { id: req.id, tab: req.tab };
-        activity.offer(req.tab, req.id, req.remembered);
+        activity.offer(req.tab, req.id, req.remembered, req.origin);
         finish(req.preview);
         return;
       }
@@ -370,6 +436,7 @@ export function approvals() {
           finish("done");
           return;
         }
+        if (!req.command && tab.url) req.origin = new URL(tab.url).origin;
         req.preview ??= frame.result;
         return req.preview;
       } catch (error) {

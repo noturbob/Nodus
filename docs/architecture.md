@@ -44,7 +44,7 @@ A shared snapshot grants one attempt against its bound tab. The isolated top fra
 
 An explicit local opt-in after a manually shared snapshot binds an in-memory grant to the tab, the isolated document marker, the exact URL and the current connection. The snapshot ID prefix is a confirmation step, not proof of agent identity. All holders of the local bearer token share this authority.
 
-Only snapshot, scroll and jump calls can use the background path. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. Navigation, disconnect or worker restart drops the grant. An interrupted action is never automatically replayed.
+Only snapshot, scroll and jump calls can use the background path. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. These document restrictions apply to temporary sessions. Remembered sessions use the origin and reconnection rules below. An interrupted action is never automatically replayed.
 
 The UI receives a session-storage projection with mode, deadline, notices and bounded event metadata. Only the worker holds the grant. Neither the popup nor the side panel can restore it from storage.
 
@@ -70,11 +70,11 @@ Setup generates a random 256-bit secret with an agent and scope prefix. The CLI 
 
 The key authenticates local possession. It cannot distinguish other processes with access to the same user files. The key is long-lived and unencrypted at rest. Loopback WebSocket payloads are not encrypted. This development mode assumes a trusted local account and checkout. It is unsuitable for a remote relay.
 
-Automatic reconnect persists only by opt-in. The selected tab remains in session storage, and disconnect clears the active sharing grant and pending review. Browser restart does not restore tab selection. Forgetting a key removes the extension copy only.
+Automatic reconnect persists only by opt-in. The selected tab remains in session storage, and explicit disconnect clears the active sharing grant and pending review. Browser restart does not restore tab selection. Forgetting a key removes the extension copy only.
 
 ## Batch 09 background approval
 
-After a verified handshake, the worker marks snapshots received over that socket as remembered. Sharing a preview creates a two-minute offer with a fresh random approval ID. The popup sends that ID back only when the user chooses **Allow background reading**. A different snapshot, stale popup, tab change or disconnect invalidates the approval. Temporary sessions still use the snapshot prefix. No grant survives a reconnect.
+After a verified handshake, the worker marks snapshots received over that socket as remembered. Sharing a preview creates a two-minute offer with a fresh random approval ID. The popup sends that ID back only when the user chooses **Allow background reading**. A different snapshot, stale popup, tab change or disconnect invalidates the approval. Temporary sessions still use the snapshot prefix. An unclaimed offer does not survive a reconnect.
 
 When a tab update ends background access, the worker posts a fixed notification and a toolbar badge. Opening the notification focuses the selected tab. The next document requires fresh review.
 
@@ -86,4 +86,10 @@ A jump uses the same review and background rules as distance scrolling. Scroll h
 
 ## Direct page access
 
-The worker assigns a fresh connection ID after a remembered agent completes authentication. Direct consent requires the current ID, the selected foreground tab and a visible document. The injected function checks for sensitive fields before anchoring the grant. With no pending read, activation returns a local acknowledgment and no page text. With a pending snapshot it fulfills only that specific request. The worker rechecks the request, connection, selection and navigation state before accepting the result. A disconnect or document change ends the grant. This path does not authorize pending actions.
+The worker assigns a fresh connection ID after a remembered agent completes authentication. Direct consent requires the current ID, the selected foreground tab and a visible document. The injected function checks for sensitive fields before anchoring the grant. With no pending read, activation returns a local acknowledgment and no page text. With a pending snapshot it fulfills only that specific request. The worker rechecks the request, connection, selection and navigation state before accepting the result. An explicit disconnect or a change of origin ends the grant. This path does not authorize pending actions.
+
+## Tab lifetime
+
+An active grant has no idle or wall-clock expiry. For remembered agents the worker stores the selected tab ID, exact origin, paused flag and device key fingerprint in browser session storage. Every automatic page invocation checks the origin inside the page before reading. Navigation invalidates snapshot references. A different origin requires a new grant. Browser host permissions remain separate.
+
+After worker suspension or an unexpected connection loss, only a verified connection with the same device key can recover access. A paused tab stays paused. Pending operations, snapshot references and preapproved search terms are discarded. Explicit disconnect, release, browser restart, closing the tab, handoff or completion end access. The setup offer, per-request deadlines and temporary pairing lifetime remain independent.

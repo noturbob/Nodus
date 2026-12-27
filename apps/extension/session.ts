@@ -14,8 +14,7 @@ const minute = 60_000;
 export type Grant = {
   tab: number;
   anchor: string;
-  until: number;
-  idle: number;
+  origin?: string;
   paused: boolean;
   query?: string;
 };
@@ -25,6 +24,7 @@ export type SessionView = {
   approvalId?: string;
   mode: "manual" | "available" | "running" | "paused" | "waiting" | "completed";
   until: number;
+  origin?: string;
   notice?: string;
   events: { at: number; label: string }[];
 };
@@ -45,7 +45,13 @@ export function session(
         : "manual";
   }
   let offer:
-    | { tab: number; id: string; until: number; approvalId?: string }
+    | {
+        tab: number;
+        id: string;
+        until: number;
+        origin?: string;
+        approvalId?: string;
+      }
     | undefined;
   let grant: Grant | undefined;
   let timer: ReturnType<typeof setTimeout>;
@@ -54,12 +60,11 @@ export function session(
     clearTimeout(timer);
     events.unshift({ at: Date.now(), label });
     events.length = Math.min(events.length, 8);
-    const until = grant
-      ? Math.min(grant.until, grant.idle)
-      : (offer?.until ?? 0);
+    const until = offer?.until ?? 0;
     if (until) timer = setTimeout(expire, Math.max(1, until - Date.now()));
     update({
       mode: mode(),
+      origin: grant?.origin,
       approvalId: offer?.approvalId,
       hold,
       until,
@@ -75,25 +80,25 @@ export function session(
   }
   function expire() {
     const now = Date.now();
-    if (grant && now >= Math.min(grant.until, grant.idle))
-      stop(
-        "Background access expired",
-        "Background access expired. Share another snapshot to enable it again.",
-      );
-    else if (offer && now >= offer.until) {
+    if (offer && now >= offer.until) {
       offer = undefined;
       publish("Background offer expired");
     }
   }
-  function start(tab: number, anchor: string, query?: string) {
+  function start(
+    tab: number,
+    anchor: string,
+    query?: string,
+    origin?: string,
+    paused = false,
+  ) {
     if (hold || grant) throw new Error("Background access unavailable.");
     offer = undefined;
     grant = {
       tab,
       anchor,
-      until: Date.now() + 30 * minute,
-      idle: Date.now() + 10 * minute,
-      paused: false,
+      origin,
+      paused,
       query: typeof query === "string" ? query.trim().slice(0, 256) : undefined,
     };
     publish("Background reading enabled");
@@ -128,10 +133,11 @@ export function session(
       events.length = 0;
       stop("Selection changed");
     },
-    offer(tab: number, id: string, remembered = false) {
+    offer(tab: number, id: string, remembered = false, origin?: string) {
       offer = {
         tab,
         id,
+        origin: remembered ? origin : undefined,
         approvalId: remembered ? crypto.randomUUID() : undefined,
         until: Date.now() + 2 * minute,
       };
@@ -164,12 +170,13 @@ export function session(
           ? offer.approvalId === code
           : offer.id.slice(0, 8) === code?.trim().toLowerCase();
         const anchor = offer.id;
+        const origin = offer.origin;
         offer = undefined;
         if (!match) {
           publish("Setup code rejected");
           throw new Error("Code mismatch. Share a new snapshot to try again.");
         }
-        start(tab, anchor, query);
+        start(tab, anchor, query, origin);
         return;
       }
       if (!grant || grant.tab !== tab)
@@ -184,7 +191,6 @@ export function session(
       } else throw new Error("Invalid session transition.");
     },
     record(label: string) {
-      if (grant) grant.idle = Date.now() + 10 * minute;
       publish(label);
     },
   };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { session } from "./session.ts";
 
-test("background consent is single-use, tab-bound and expires", (t) => {
+test("only unclaimed offers expire, active grants last until release", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
   const id = crypto.randomUUID();
   const code = id.slice(0, 8);
@@ -30,19 +30,17 @@ test("background consent is single-use, tab-bound and expires", (t) => {
   assert.equal(s.current.paused, true);
   s.control("resume", 1);
   assert.equal(s.current.paused, false);
-  t.mock.timers.tick(600000);
-  assert.equal(s.current, undefined);
-  assert.throws(() => s.control("resume", 1));
-  s.offer(1, id);
-  enable();
-  for (let i = 0; i < 29; i++) {
-    t.mock.timers.tick(60000);
-    s.record("Scroll");
-  }
+  t.mock.timers.tick(24 * 60 * 60000);
+  assert.equal(s.state, "running");
+  assert.equal(updates.until, 0);
+  s.control("pause", 1);
+  t.mock.timers.tick(24 * 60 * 60000);
+  assert.equal(s.state, "paused");
+  s.control("resume", 1);
+  for (let i = 0; i < 30; i++) s.record("Scroll");
   assert.equal(updates.events.length, 8);
-  assert.equal(updates.mode, "running");
-  t.mock.timers.tick(60000);
-  assert.equal(updates.mode, "manual");
+  s.reset();
+  assert.equal(s.state, "manual");
   assert.equal(s.current, undefined);
 });
 

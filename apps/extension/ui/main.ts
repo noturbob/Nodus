@@ -46,13 +46,13 @@ document.body.insertAdjacentHTML(
 <p role="status" id="sessionNotice" hidden class="my-2 rounded-lg bg-amber-50 p-2 text-amber-950"></p>
 <p id="expires" class="text-xs text-slate-600"></p>
 <div id="direct" hidden class="my-2">
-<p class="text-xs">Let the connected agent read this page and new text for up to 30 minutes, and scroll if enabled. Navigation ends access. Clicks and edits still need approval.</p>
-<button id="startReading" class="mt-2">Allow agent to read this page</button>
+<p class="text-xs">Allow reads and supported scrolling on this site until you close or release the tab. The same agent can reconnect. Other sites, clicks and edits need approval.</p>
+<button id="startReading" class="mt-2">Allow until tab closes</button>
 </div>
 <div id="setup" hidden class="mt-2">
 <div id="codeEntry"><label for="code">First 8 characters of the snapshot ID returned to your agent</label>
 <input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono"></div>
-<p class="text-xs text-slate-700">Allow automatic reads of new text on this page and scrolling by distance or to a listed target if enabled. Access ends on navigation, after 10 minutes idle or after 30 minutes total.</p>
+<p class="text-xs text-slate-700">Allow automatic reads of new text on this page and scrolling by distance or to a listed target if enabled. Access lasts until the tab closes or is released. Remembered agents can continue on this site. Temporary connections require fresh approval after navigation.</p>
 <label class="block my-2">Optional one-time Google search<input id="query" class="w-full rounded-lg border p-2" autocomplete="off" maxlength="256" placeholder="Exact public search terms"></label>
 <button id="enable" class="secondary">Allow background reading</button>
 </div>
@@ -411,10 +411,11 @@ function renderSession(view?: SessionView) {
         : "View boxed tab";
   get("#resume").textContent =
     view.mode === "waiting" ? "Resume agent in manual mode" : "Resume";
-  const until = view.mode === "available" ? "Offer expires" : "Access expires";
   get("#expires").textContent = view.until
-    ? `${until} at ${new Date(view.until).toLocaleTimeString()}`
-    : "";
+    ? `Offer expires at ${new Date(view.until).toLocaleTimeString()}`
+    : view.mode === "running" || view.mode === "paused"
+      ? "Until tab closes · " + (view.origin ?? "Current document")
+      : "";
   get("#events").replaceChildren(
     ...view.events.map((event) => {
       const line = document.createElement("li");

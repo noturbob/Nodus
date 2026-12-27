@@ -363,7 +363,11 @@ try {
     const key =
       "nodus1-codex-read-" + crypto.randomUUID().replaceAll("-", "").repeat(2);
     const relay = new Relay(true);
-    const trusted = withBrowser((socket) => authenticate(socket, relay, key));
+    let browserSocket;
+    const trusted = withBrowser((socket) => {
+      browserSocket = socket;
+      authenticate(socket, relay, key);
+    });
     await trusted.listen({
       host: "127.0.0.1",
       port: Number(new URL(address).port),
@@ -390,6 +394,19 @@ try {
       await panel.waitForSelector("#pause");
       await popup.bringToFront();
       assert.match(await request(), /Example/);
+      await panel.getByText(/Until tab closes/).waitFor();
+      await tab.goto("http://127.0.0.1:19890/same-origin");
+      await tab.locator("input[type=password]").evaluate((el) => el.remove());
+      assert.match(await request(), /Example/);
+      browserSocket.terminate();
+      await panel
+        .getByText("Connected", { exact: true })
+        .waitFor({ state: "hidden" });
+      await panel.getByText("Connected", { exact: true }).waitFor();
+      assert.match(await request(), /Example/);
+      console.log(
+        "Same-origin navigation and verified reconnect preserved access",
+      );
       await click("toggle");
       await panel.getByText("Disconnected", { exact: true }).waitFor();
       await click("toggle");
@@ -416,6 +433,9 @@ try {
       assert.match(await waiting, /Example/);
       await panel.waitForSelector("#pause");
       console.log("Direct access before and during a pending read passed");
+      await tab.goto("https://www.google.com/");
+      await panel.getByText("Manual review", { exact: true }).waitFor();
+      assert.equal(await panel.locator("#pause").isVisible(), false);
       await click("forget");
       await panel.getByText("Local relay offline").waitFor();
       console.log(

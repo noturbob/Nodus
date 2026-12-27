@@ -27,6 +27,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   let authenticated = false;
   let enabled = false;
   let key = "";
+  let identity = "";
   let connection = "";
   function status(relay: string) {
     connection = relay === "online" && key ? crypto.randomUUID() : "";
@@ -44,7 +45,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       if (socket !== ws) return;
       socket = undefined;
       resetPairing();
-      reads.cancel();
+      reads.interrupted();
       clearTimeout(timer);
       ws.close();
       status(
@@ -152,6 +153,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
       clearTimeout(timer);
       if (expected === "ready") {
         failures = 0;
+        reads.connected(identity);
         authenticated = true;
         status("online");
       }
@@ -197,8 +199,22 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     const { relayEnabled } = await store.get("relayEnabled");
     if (id !== revision) return;
     const next = typeof agentKey === "string" ? agentKey : "";
+    await reads.ready;
+    if (id !== revision) return;
     if (next !== key) {
-      configure(false);
+      if (key || socket) configure(false);
+      const fingerprint = next
+        ? Array.from(
+            new Uint8Array(
+              await crypto.subtle.digest(
+                "SHA-256",
+                new TextEncoder().encode(next),
+              ),
+            ),
+          ).join(".")
+        : "";
+      if (id !== revision) return;
+      identity = fingerprint;
       key = next;
     }
     if (relayEnabled === undefined && key && autoConnect === true) {
