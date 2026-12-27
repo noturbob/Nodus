@@ -10,6 +10,7 @@ import {
 } from "@nodus/protocol";
 import { browser } from "wxt/browser";
 import type { approvals } from "./snapshot";
+import { answer } from "./trust";
 
 export function initRelay(reads: ReturnType<typeof approvals>) {
   const store = browser.storage.session;
@@ -24,6 +25,7 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let enabled = false;
+  let key = "";
   const status = (relay: string) => void store.set({ relay });
   function connect() {
     if (!enabled || socket) return;
@@ -44,11 +46,32 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
     }
     timer = setTimeout(failed, 8000);
     let expected = "ready";
+    let phase = key ? "challenge" : "ready";
+    let proof = "";
     ws.onclose = failed;
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return;
+      if (phase === "challenge") {
+        const challenge =
+          typeof data === "string" && /^challenge:([a-f0-9]{64})$/.exec(data);
+        if (!challenge) return failed();
+        phase = "signing";
+        void answer(key, challenge[1]).then((result) => {
+          if (socket !== ws || ws.readyState !== WebSocket.OPEN) return;
+          proof = result.expect;
+          phase = "verify";
+          ws.send(result.send);
+        }, failed);
+        return;
+      }
+      if (phase === "verify" && data === proof) {
+        phase = "ready";
+        return;
+      }
+      if (phase !== "ready") return failed();
       if (expected !== "ready" && typeof data === "string") {
         if (data.startsWith("pair:")) {
+          if (key) return failed();
           try {
             const info = JSON.parse(data.slice(5));
             if (
@@ -146,12 +169,32 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
   browser.alarms.onAlarm.addListener(({ name }) => {
     if (name === alarm) connect();
   });
-  store.onChanged.addListener((changes) => {
-    if (changes.relayEnabled) configure(changes.relayEnabled.newValue === true);
+  const local = browser.storage.local;
+  let revision = 0;
+  async function restore() {
+    const id = ++revision;
+    const { agentKey, autoConnect } = await local.get([
+      "agentKey",
+      "autoConnect",
+    ]);
+    const { relayEnabled } = await store.get("relayEnabled");
+    if (id !== revision) return;
+    const next = typeof agentKey === "string" ? agentKey : "";
+    if (next !== key) {
+      configure(false);
+      key = next;
+    }
+    if (relayEnabled === undefined && key && autoConnect === true) {
+      await store.set({ relayEnabled: true });
+    } else configure(relayEnabled === true);
+  }
+  local.onChanged.addListener((changes) => {
+    if (changes.agentKey) void restore();
   });
-  void store
-    .get("relayEnabled")
-    .then(({ relayEnabled }) => configure(relayEnabled === true));
+  store.onChanged.addListener((changes) => {
+    if (changes.relayEnabled) void restore();
+  });
+  void restore();
 
   return (operation: string, id?: string) => {
     if (!enabled || socket?.readyState !== WebSocket.OPEN)

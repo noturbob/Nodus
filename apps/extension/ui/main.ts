@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import type { SessionView } from "../session";
+import { keyFormat } from "../trust";
 import { panelControl } from "./panel";
 import "./style.css";
 
@@ -65,6 +66,11 @@ document.body.insertAdjacentHTML(
 <button id="pairApprove" hidden class="mt-2">Numbers match · Approve</button>
 <button id="pairCancel" hidden class="secondary">Cancel</button>
 </div>
+<details id="remember" class="mt-3"><summary class="cursor-pointer font-semibold">Remember agent</summary>
+<p class="my-2">Run pnpm setup:agent codex or pnpm setup:agent claude once. Paste the private key here, never in chat.</p>
+<input type="password" id="agentKey" autocomplete="off" aria-label="Private setup key" placeholder="Private setup key" class="w-full rounded-lg border p-2">
+<button class="secondary" id="saveAgent">Save and connect</button></details>
+<button hidden class="secondary" id="forget">Forget agent</button>
 <button hidden class="secondary" id="panel">Open side panel</button></footer>`,
 );
 
@@ -157,19 +163,60 @@ async function refreshRelay() {
     "relayEnabled",
     "relay",
   ]);
+  const { agentKey } = await browser.storage.local.get("agentKey");
+  const agent = keyFormat.exec(String(agentKey));
+  get("#remember").hidden = !!agent;
+  get("#forget").hidden = !agent;
   get("#relay").textContent = relayEnabled
     ? (labels[String(relay)] ?? labels.connecting)
     : labels.offline;
-  get("#relayHelp").hidden = !!relayEnabled;
-  get("#pairing").hidden = relay !== "online" || !relayEnabled;
+  if (agent) {
+    get("#relay").textContent =
+      agent[1] +
+      " · " +
+      (agent[2] === "actions" ? "Reviewed actions" : "Read only");
+    get("#relayHelp").textContent = !relayEnabled
+      ? "Disconnected"
+      : relay === "online"
+        ? "Connected"
+        : "Waiting for agent. Check the setup key and port 8787.";
+  } else
+    get("#relayHelp").textContent =
+      "For a temporary session, run pnpm pair codex or pnpm pair claude, then connect.";
+  get("#relayHelp").hidden = !agent && !!relayEnabled;
+  get("#pairing").hidden = !!agent || relay !== "online" || !relayEnabled;
   toggle.textContent = relayEnabled ? "Disconnect" : "Connect";
   toggle.onclick = () =>
-    run(() => browser.storage.session.set({ relayEnabled: !relayEnabled }));
+    run(async () => {
+      await browser.storage.local.set({
+        autoConnect: !!agent && !relayEnabled,
+      });
+      await browser.storage.session.set({ relayEnabled: !relayEnabled });
+    });
   toggle.disabled = false;
 }
 browser.storage.session.onChanged.addListener((changes) => {
   if (changes.relayEnabled || changes.relay) run(refreshRelay);
 });
+browser.storage.local.onChanged.addListener((changes) => {
+  if (changes.agentKey) run(refreshRelay);
+});
+get("#saveAgent").onclick = () =>
+  run(async () => {
+    const input = get<HTMLInputElement>("#agentKey");
+    const agentKey = input.value.trim();
+    if (!keyFormat.test(agentKey))
+      throw new Error("Paste the full key from setup:agent.");
+    input.value = "";
+    await browser.storage.session.set({ relayEnabled: false });
+    await browser.storage.local.set({ agentKey, autoConnect: true });
+    await browser.storage.session.set({ relayEnabled: true });
+  });
+get("#forget").onclick = () =>
+  run(async () => {
+    await browser.storage.session.set({ relayEnabled: false });
+    await browser.storage.local.remove(["agentKey", "autoConnect"]);
+  });
 run(refreshRelay);
 
 const preview = get("pre");

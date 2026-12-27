@@ -61,3 +61,13 @@ The launcher owns a loopback listener. A single connected extension can initiate
 Only the claiming terminal receives the random 32-byte bearer credential. The extension receives pairing state and expiry. The MCP route checks the credential on every request and associates pending calls with a revocation signal. A single paired connection can use only the tools enabled at startup. Static server tokens disable pairing to avoid overlapping grants. Status remains accessible locally without a credential.
 
 Registration is temporary. Disconnect, additional browser connections, explicit revocation, launcher exit and expiry invalidate the grant. Revocation cannot reverse an action already dispatched. The local model assumes a trusted machine and a trusted relay. Hosted OAuth, persistent device accounts and multi-agent routing are outside this implementation.
+
+## Batch 08.5 remembered local agent
+
+The installed MCP command runs over stdio. Each agent process owns one loopback WebSocket listener. This mode registers neither HTTP MCP nor pairing routes. The local agent has the tools selected during setup, even when the extension is offline. Only one process can own port 8787 at a time. An occupied port fails startup without reusing an unknown server. Closing stdin closes the MCP server and listener.
+
+Setup generates a random 256-bit secret with an agent and scope prefix. The CLI configuration contains only the executable, checkout path, client and scope. The user transfers the key once to extension local storage. A fresh challenge and browser nonce bind two direction-specific HMAC-SHA256 proofs to each connection. The server attaches the socket only after validating the browser proof. The worker requires the relay proof before accepting ready or any tool frames. A remembered connection cannot downgrade to temporary pairing.
+
+The key authenticates local possession. It cannot distinguish other processes with access to the same user files. The key is long-lived and unencrypted at rest. Loopback WebSocket payloads are not encrypted. This development mode assumes a trusted local account and checkout. It is unsuitable for a remote relay.
+
+Automatic reconnect persists only by opt-in. The selected tab remains in session storage, and disconnect clears the active sharing grant and pending review. Browser restart does not restore tab selection. Forgetting a key removes the extension copy only.

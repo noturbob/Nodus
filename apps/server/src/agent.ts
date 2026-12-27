@@ -75,5 +75,6 @@ if (mode === "setup") {
   server.server.onclose = () => {
     void app.close();
   };
+  process.stdin.once("end", () => void server.close());
   await server.connect(new StdioServerTransport());
 }

@@ -45,6 +45,7 @@ export default defineBackground(() => {
           throw new Error("Tab selection changed.");
         reads.control(msg.action, box, msg.code);
         if (msg.action === "stop") {
+          await browser.storage.local.set({ autoConnect: false });
           await store.set({ relayEnabled: false });
           await store.remove("box");
         }

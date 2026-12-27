@@ -2,7 +2,7 @@
 
 Nodus is a browser extension project for giving an AI agent access to one user-approved tab through MCP or REST.
 
-**Batch 08** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
+**Batch 08.5** includes a Manifest V3 popup and side panel, a local Fastify WebSocket relay and both remembered and short-lived agent pairing. Local MCP clients can query selection status. Authenticated clients can request reviewed snapshots, opt-in actions and human assistance. See the [architecture and roadmap](docs/architecture.md).
 
 ## Local setup
 
@@ -32,7 +32,23 @@ Firefox and Chromium received local smoke tests. Other browsers are compatibilit
 
 Use `pnpm dev:firefox`, `pnpm dev:chrome` or `pnpm dev:edge` for development. `pnpm dev:safari` produces a development build without launching Safari. Use the production build for conversion.
 
-## Pair a local coding agent
+## Remember a local coding agent
+
+Choose one local agent. Stop any standalone relay or previous paired agent using port 8787. Remove any existing MCP configuration named `nodus` before switching modes. From a trusted checkout, run one command.
+
+```sh
+pnpm setup:agent codex --actions
+# Or for Claude Code
+pnpm setup:agent claude --actions
+```
+
+Leave off `--actions` for read-only browsing. The command registers a user-level MCP server pointing at this checkout. Keep the checkout in place and review changes before restarting the agent. Setup prints a **private key**. Paste it once into **Nodus → Remember agent → Save and connect**. Never send it in chat or screenshots. Restart the CLI normally. It starts its own relay, so skip `pnpm pair` and the standalone server. Reconnection can take up to 30 seconds.
+
+Box a tab and approve sharing as usual. Remembering the agent does not enable background sharing. **Disconnect** disables automatic reconnect until you click **Connect**. **Forget agent** disconnects and deletes the browser copy. Temporary Firefox installs may lose saved settings when removed. If scripting is unavailable, rebuild and remove the old temporary add-on before loading the new manifest.
+
+The key is stored in extension local storage and `~/.config/nodus/<agent>.key` (private file on Unix). Protect both profiles. To revoke completely, close the agent, forget it in Nodus, remove the CLI entry with `codex mcp remove nodus` or `claude mcp remove --scope user nodus`, and delete its key file. Repeat setup for a new key.
+
+## Pair a local coding agent temporarily
 
 Stop any existing Nodus server on port 8787. Open a trusted workspace and use one of these commands from the Nodus root.
 
