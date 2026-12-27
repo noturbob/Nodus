@@ -32,6 +32,8 @@ type Request = {
 export function approvals() {
   let shared: { id: string; tab: number } | undefined;
   let current: Request | undefined;
+  let revision = 0;
+  let arming: number | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const store = browser.storage.session;
   const badge = (text: string) => void browser.action.setBadgeText({ text });
@@ -85,6 +87,7 @@ export function approvals() {
       change.url !== undefined ||
       change.discarded
     ) {
+      if (id === arming) revision++;
       if (!activity.held && activity.tab === id) {
         const granted = !!activity.current;
         activity.stop(
@@ -109,6 +112,76 @@ export function approvals() {
   });
   return {
     ready,
+    async direct(tab: number, verified: () => boolean) {
+      await ready;
+      const pending = current;
+      const eligible = () =>
+        verified() &&
+        !activity.held &&
+        !activity.current &&
+        current === pending &&
+        (!pending ||
+          (pending.remembered &&
+            !pending.command &&
+            pending.tab === tab &&
+            pending.expires > Date.now()));
+      if (!eligible())
+        throw new Error(
+          "Connect a remembered agent and finish any action first.",
+        );
+      const version = ++revision;
+      arming = tab;
+      try {
+        const selected = await browser.tabs.get(tab);
+        if (
+          !selected.active ||
+          selected.windowId !== (await browser.windows.getLastFocused()).id
+        )
+          throw new Error(
+            "Open the boxed page and click Nodus in the toolbar.",
+          );
+        const anchor = crypto.randomUUID();
+        const id = pending?.id ?? anchor;
+        const [frame] = await scripting().executeScript({
+          target: { tabId: tab, frameIds: [0] },
+          func: page,
+          args: [
+            id,
+            snapshotLimit,
+            null,
+            false,
+            {
+              anchor,
+              deadline: Date.now() + 5000,
+              start: pending ? "read" : "arm",
+            },
+            hostedOrigin,
+          ],
+        });
+        const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
+        if (!eligible() || revision !== version || box !== tab || !relayEnabled)
+          throw new Error("Page or connection changed. Try again.");
+        const text = frame?.result;
+        if (
+          text === "login" ||
+          text === "captcha" ||
+          text === "payment" ||
+          text === "verification"
+        ) {
+          activity.signal(tab, text);
+          return;
+        }
+        if (!text || (!pending && text !== "armed"))
+          throw new Error(
+            "Open a regular webpage and click the Nodus toolbar icon.",
+          );
+        shared = pending ? { id, tab } : undefined;
+        if (pending) finish(text);
+        activity.start(tab, anchor);
+      } finally {
+        arming = undefined;
+      }
+    },
     async signal(signal: BoxSignal, alive: () => boolean) {
       await ready;
       const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);

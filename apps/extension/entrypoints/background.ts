@@ -5,7 +5,7 @@ import { approvals } from "../snapshot";
 
 export default defineBackground(() => {
   const reads = approvals();
-  const pair = initRelay(reads);
+  const { pair, verified } = initRelay(reads);
   const store = browser.storage.session;
   let queue = reads.ready;
   function enqueue(job: () => Promise<void>) {
@@ -40,6 +40,12 @@ export default defineBackground(() => {
         return;
       }
       const { box } = await store.get("box");
+      if (msg.action === "direct") {
+        if (typeof box !== "number" || msg.id !== box)
+          throw new Error("Select the tab again.");
+        await reads.direct(box, () => verified(msg.connection));
+        return;
+      }
       if (["enable", "pause", "resume", "stop"].includes(msg.action)) {
         if (typeof box !== "number" || msg.id !== box)
           throw new Error("Tab selection changed.");

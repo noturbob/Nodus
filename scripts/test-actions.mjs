@@ -71,6 +71,7 @@ try {
       return request;
     }
     assert.equal((await pair(false)).status, 403);
+    assert.equal(await panel.locator("#startReading").isVisible(), false);
     const { token } = await (await pair(true)).json();
     await panel.getByText(/Agent paired/).waitFor();
     assert.ok(token);
@@ -398,6 +399,23 @@ try {
       await panel.waitForSelector("#deny");
       await click("deny");
       assert.equal(await pendingReview, "");
+      await tab.bringToFront();
+      await panel.waitForSelector("#startReading");
+      await click("startReading");
+      await panel.waitForSelector("#pause");
+      await popup.bringToFront();
+      assert.match(await request(), /Example/);
+      await click("toggle");
+      await panel.getByText("Disconnected", { exact: true }).waitFor();
+      await click("toggle");
+      await panel.getByText("Connected", { exact: true }).waitFor();
+      await tab.bringToFront();
+      const waiting = request();
+      await panel.waitForSelector("#deny");
+      await click("startReading");
+      assert.match(await waiting, /Example/);
+      await panel.waitForSelector("#pause");
+      console.log("Direct access before and during a pending read passed");
       await click("forget");
       await panel.getByText("Local relay offline").waitFor();
       console.log(

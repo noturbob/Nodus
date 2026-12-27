@@ -4,7 +4,7 @@ Nodus connects a selected browser tab to an AI agent. Only connect agents you tr
 
 ## What leaves the browser
 
-A connected relay receives connection status, tab selection status, request IDs and results. A snapshot can include website text, headings, labels, link destinations and personal details visible on the page. Preview the snapshot before sharing. The extension skips several classes of hidden and sensitive inputs, but it cannot reliably identify every secret. Untrusted page text may also try to influence your agent.
+A connected relay receives connection status, tab selection status, request IDs and results. A snapshot can include website text, headings, labels, link destinations and personal details visible on the page. Manual mode lets you preview the snapshot before sharing. With a remembered agent, **Allow agent to read this page** authorizes automatic sharing, including any pending read, without a preview. The extension skips several classes of hidden and sensitive inputs, but it cannot reliably identify every secret. Untrusted page text may also try to influence your agent.
 
 After you enable background access, subsequent snapshots of that document can include new text without another preview. A grant lasts at most 30 minutes and expires after 10 minutes idle. Navigation, disconnection and extension restart end the grant. A held task needs manual intervention. Desktop notifications use fixed messages.
 

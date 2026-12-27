@@ -19,7 +19,11 @@ export function page(
   limit: number,
   action: Action | null,
   execute: boolean,
-  background: { anchor: string; deadline: number } | null,
+  background: {
+    anchor: string;
+    deadline: number;
+    start?: "arm" | "read";
+  } | null,
   privateOrigin: string,
 ): string {
   const state = globalThis as typeof globalThis & {
@@ -34,8 +38,10 @@ export function page(
   if (background) {
     if (
       Date.now() >= background.deadline ||
-      state.nodusAnchor?.id !== background.anchor ||
-      state.nodusAnchor.href !== location.href ||
+      (background.start
+        ? action !== null || document.visibilityState !== "visible"
+        : state.nodusAnchor?.id !== background.anchor ||
+          state.nodusAnchor.href !== location.href) ||
       (action &&
         action.kind !== "scroll" &&
         action.kind !== "jump" &&
@@ -61,6 +67,10 @@ export function page(
       )
     )
       return "payment";
+    if (background.start) {
+      state.nodusAnchor = { id: background.anchor, href: location.href };
+      if (background.start === "arm") return "armed";
+    }
   } else if (document.visibilityState !== "visible") return "";
   else if (!action) state.nodusAnchor = { id, href: location.href };
   function permitted(url: string) {

@@ -83,3 +83,7 @@ When a tab update ends background access, the worker posts a fixed notification 
 Snapshots expose up to 50 simple text headings with separate section references and up to 100 controls within the existing text and traversal limits. A jump scrolls a referenced element into view. The worker accepts only the latest snapshot for the selected tab. The injected code rechecks the document, URL, node identity, eligibility, label and markup. Replaced targets consume the snapshot and fail without automatically retrying. A heading reference cannot be used to click or fill.
 
 A jump uses the same review and background rules as distance scrolling. Scroll handlers on the site can still react. The agent receives no arbitrary selector or script execution capability.
+
+## Direct page access
+
+The worker assigns a fresh connection ID after a remembered agent completes authentication. Direct consent requires the current ID, the selected foreground tab and a visible document. The injected function checks for sensitive fields before anchoring the grant. With no pending read, activation returns a local acknowledgment and no page text. With a pending snapshot it fulfills only that specific request. The worker rechecks the request, connection, selection and navigation state before accepting the result. A disconnect or document change ends the grant. This path does not authorize pending actions.

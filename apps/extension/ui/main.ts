@@ -44,6 +44,10 @@ document.body.insertAdjacentHTML(
 <div class="flex items-center justify-between"><strong id="mode">Manual review</strong><button id="stop" class="w-auto! bg-red-50! text-red-800! py-2! px-3!">Stop &amp; disconnect</button></div>
 <p role="status" id="sessionNotice" hidden class="my-2 rounded-lg bg-amber-50 p-2 text-amber-950"></p>
 <p id="expires" class="text-xs text-slate-600"></p>
+<div id="direct" hidden class="my-2">
+<p class="text-xs">Let the connected agent read this page and new text for up to 30 minutes, and scroll if enabled. Navigation ends access. Clicks and edits still need approval.</p>
+<button id="startReading" class="mt-2">Allow agent to read this page</button>
+</div>
 <div id="setup" hidden class="mt-2">
 <div id="codeEntry"><label for="code">First 8 characters of the snapshot ID returned to your agent</label>
 <input id="code" maxlength="8" autocomplete="off" spellcheck="false" class="my-2 w-full rounded-lg border border-slate-400 p-2 font-mono"></div>
@@ -162,12 +166,36 @@ const labels: Record<string, string> = {
   retrying: "Relay offline · Retrying…",
   online: "Local relay connected",
 };
+let connection = "";
+function updateDirect() {
+  get("#direct").hidden =
+    !connection || get("#session").dataset.mode !== "manual";
+}
+get("#startReading").onclick = () =>
+  run(async () => {
+    const result = await browser.runtime.sendMessage({
+      action: "direct",
+      id: box,
+      connection,
+    });
+    if (result.error) throw new Error(result.error);
+  });
 async function refreshRelay() {
-  const { relayEnabled, relay } = await browser.storage.session.get([
+  const {
+    relayEnabled,
+    relay,
+    connection: active,
+  } = await browser.storage.session.get([
     "relayEnabled",
     "relay",
+    "connection",
   ]);
   const { agentKey } = await browser.storage.local.get("agentKey");
+  connection =
+    relayEnabled && relay === "online" && typeof active === "string"
+      ? active
+      : "";
+  updateDirect();
   const health = get("#health");
   health.dataset.live = String(!!relayEnabled && relay === "online");
   health.textContent = !relayEnabled
@@ -223,7 +251,8 @@ async function refreshRelay() {
   toggle.disabled = false;
 }
 browser.storage.session.onChanged.addListener((changes) => {
-  if (changes.relayEnabled || changes.relay) run(refreshRelay);
+  if (changes.connection || changes.relayEnabled || changes.relay)
+    run(refreshRelay);
 });
 browser.storage.local.onChanged.addListener((changes) => {
   if (changes.agentKey) run(refreshRelay);
@@ -318,6 +347,7 @@ let approvalId: string | undefined;
 function renderSession(view?: SessionView) {
   if (!view) return;
   get("#session").dataset.mode = view.mode;
+  updateDirect();
   get("#mode").textContent = modes[view.mode];
   const notice = get("#sessionNotice");
   notice.hidden = !view.notice;

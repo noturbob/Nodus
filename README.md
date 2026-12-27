@@ -138,6 +138,14 @@ All six tools take the latest `snapshotId`.
 
 Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. Clicks, typing and navigation require foreground approval. The extension does not enforce a network sandbox.
 
+## Use a remembered agent directly
+
+1. In the Codex session that started the relay, check that Nodus appears in the MCP tool list. Only one local agent process can own port 8787 at a time.
+2. On a normal web page, click the Nodus toolbar icon. Choose **Box this tab**, then **Allow agent to read this page**. If you created a background tab, visit it and open the toolbar popup there first.
+3. Ask the agent to summarize the boxed page using Nodus. Page text goes to the agent in MCP tool results. No manual text transfer is needed. The same button can answer a pending read and enable subsequent reads. Clicks and edits still need approval. Navigation and reconnect end access.
+
+If you prefer reviewing the first snapshot, use the manual flow below.
+
 ## Run a background session
 
 1. Use the authenticated setup above. For scrolling, enable actions too. Box a normal webpage, keep it in the foreground and ask your agent to call `browser_snapshot` once and wait.

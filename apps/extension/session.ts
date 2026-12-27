@@ -85,7 +85,21 @@ export function session(
       publish("Background offer expired");
     }
   }
+  function start(tab: number, anchor: string, query?: string) {
+    if (hold || grant) throw new Error("Background access unavailable.");
+    offer = undefined;
+    grant = {
+      tab,
+      anchor,
+      until: Date.now() + 30 * minute,
+      idle: Date.now() + 10 * minute,
+      paused: false,
+      query: typeof query === "string" ? query.trim().slice(0, 256) : undefined,
+    };
+    publish("Background reading enabled");
+  }
   return {
+    start,
     stop,
     get state() {
       expire();
@@ -155,16 +169,7 @@ export function session(
           publish("Setup code rejected");
           throw new Error("Code mismatch. Share a new snapshot to try again.");
         }
-        grant = {
-          tab,
-          anchor,
-          until: Date.now() + 30 * minute,
-          idle: Date.now() + 10 * minute,
-          paused: false,
-          query:
-            typeof query === "string" ? query.trim().slice(0, 256) : undefined,
-        };
-        publish("Background reading enabled");
+        start(tab, anchor, query);
         return;
       }
       if (!grant || grant.tab !== tab)
