@@ -12,8 +12,10 @@ import {
 import type WebSocket from "ws";
 import { Pairing } from "./pairing.ts";
 
-export type Status = "offline" | "multiple" | "timeout" | "boxed" | "idle";
+export type Status =
+  "port_busy" | "offline" | "multiple" | "timeout" | "boxed" | "idle";
 export class Relay {
+  portBusy = false;
   readonly pairing: Pairing;
   constructor(legacy = false, actions = false) {
     this.pairing = new Pairing(legacy, actions);
@@ -116,6 +118,7 @@ export class Relay {
   }
 
   async status(): Promise<Status> {
+    if (this.portBusy) return "port_busy";
     if (!this.clients.size) return "offline";
     if (this.clients.size > 1) return "multiple";
     if (this.pending) return this.pending.result;

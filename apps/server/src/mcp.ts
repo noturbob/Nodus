@@ -64,17 +64,32 @@ export function makeMcp(
     "browser_status",
     {
       description:
-        "Check the connected Nodus extension. idle means no tab selected, boxed means one tab selected. If multiple browsers are connected, disconnect all but one.",
+        "Check the connected Nodus extension. idle means no tab selected, boxed means one tab selected. port_busy means another process owns the local relay port. Close the other agent or standalone relay and wait for reconnection. If multiple browsers are connected, disconnect all but one.",
       inputSchema: {},
       outputSchema: {
-        status: z.enum(["offline", "idle", "boxed", "multiple", "timeout"]),
+        status: z.enum([
+          "port_busy",
+          "offline",
+          "idle",
+          "boxed",
+          "multiple",
+          "timeout",
+        ]),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
       const status = await relay.status();
       return {
-        content: [{ type: "text" as const, text: status }],
+        content: [
+          {
+            type: "text" as const,
+            text:
+              status === "port_busy"
+                ? "port_busy: Close the other agent or standalone relay. Nodus retries automatically."
+                : status,
+          },
+        ],
         structuredContent: { status },
       };
     },

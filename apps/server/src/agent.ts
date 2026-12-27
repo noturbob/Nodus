@@ -58,20 +58,36 @@ if (mode === "setup") {
     throw new Error("Run setup:agent again.");
   const relay = new Relay(true, actions);
   const app = withBrowser((socket) => authenticate(socket, relay, key));
-  try {
-    await app.listen({
-      host: "127.0.0.1",
-      port: Number(process.env.NODUS_PAIR_PORT ?? 8787),
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
-    console.error(
-      "Nodus port busy. Close the previous agent or standalone relay, then restart.",
-    );
-    process.exit(1);
+  const port = Number(process.env.NODUS_PAIR_PORT ?? 8787);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  async function bind() {
+    if (stopped) return;
+    try {
+      await app.listen({ host: "127.0.0.1", port });
+      relay.portBusy = false;
+      if (stopped) await app.close();
+    } catch (error) {
+      if (stopped) return;
+      if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
+      if (!relay.portBusy)
+        console.error(
+          `Nodus is waiting for port ${port}. Close the other agent or standalone relay to free it.`,
+        );
+      relay.portBusy = true;
+      timer = setTimeout(() => {
+        void bind().catch((err) => {
+          console.error(err);
+          process.exit(1);
+        });
+      }, 2000);
+    }
   }
+  await bind();
   const server = makeMcp(relay, new AbortController().signal, true, actions);
   server.server.onclose = () => {
+    stopped = true;
+    clearTimeout(timer);
     void app.close();
   };
   process.stdin.once("end", () => void server.close());

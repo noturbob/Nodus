@@ -64,7 +64,7 @@ Registration is temporary. Disconnect, additional browser connections, explicit 
 
 ## Batch 08.5 remembered local agent
 
-The installed MCP command runs over stdio. Each agent process owns one loopback WebSocket listener. This mode registers neither HTTP MCP nor pairing routes. The local agent has the tools selected during setup, even when the extension is offline. Only one process can own port 8787 at a time. An occupied port fails startup without reusing an unknown server. Closing stdin closes the MCP server and listener.
+The installed MCP command runs over stdio. Each agent process owns one loopback WebSocket listener. This mode registers neither HTTP MCP nor pairing routes. The local agent has the tools selected during setup, even when the extension is offline. Only one process can own port 8787 at a time. If the port is occupied, tool discovery stays available and browser_status reports port_busy. Nodus retries binding every two seconds without connecting to the other listener. Closing stdin closes the MCP server and listener.
 
 Setup generates a random 256-bit secret with an agent and scope prefix. The CLI configuration contains only the executable, checkout path, client and scope. The user transfers the key once to extension local storage. A fresh challenge and browser nonce bind two direction-specific HMAC-SHA256 proofs to each connection. The server attaches the socket only after validating the browser proof. The worker requires the relay proof before accepting ready or any tool frames. A remembered connection cannot downgrade to temporary pairing.
 

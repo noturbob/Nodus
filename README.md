@@ -140,7 +140,7 @@ Never send secrets through these tools. The relay receives proposed values befor
 
 ## Use a remembered agent directly
 
-1. In the Codex session that started the relay, check that Nodus appears in the MCP tool list. Only one local agent process can own port 8787 at a time.
+1. In the Codex session that started the relay, check that Nodus appears in the MCP tool list. Only one local agent process can own port 8787 at a time. If `browser_status` reports `port_busy`, close the other agent or standalone relay. Nodus retries every two seconds. A browser connection and a fresh page grant are still required.
 2. On a normal web page, click the Nodus toolbar icon. Choose **Box this tab**, then **Allow agent to read this page**. If you created a background tab, visit it and open the toolbar popup there first.
 3. Ask the agent to summarize the boxed page using Nodus. Page text goes to the agent in MCP tool results. No manual text transfer is needed. The same button can answer a pending read and enable subsequent reads. Clicks and edits still need approval. Navigation and reconnect end access.
 

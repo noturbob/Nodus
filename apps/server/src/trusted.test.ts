@@ -73,3 +73,46 @@ test("stdio authenticates both peers, rejects replay and reconnects without HTTP
     if (mode !== "valid") assert.deepEqual(messages, []);
   }
 });
+
+test("a busy port does not prevent discovery and recovers after release", {
+  timeout: 12000,
+}, async (t) => {
+  const home = await mkdtemp(join(tmpdir(), "nodus-wait-"));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const dir = join(home, ".config", "nodus");
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, "codex.key"),
+    "nodus1-codex-actions-" + "b".repeat(64),
+  );
+  const owner = createServer().listen(0, "127.0.0.1");
+  t.after(() => {
+    if (owner.listening) owner.close();
+  });
+  await once(owner, "listening");
+  const addr = owner.address();
+  assert(addr && typeof addr === "object");
+  const client = new Client({ name: "waiting", version: "1" });
+  t.after(() => client.close());
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [
+        join(import.meta.dirname, "agent.ts"),
+        "serve",
+        "codex",
+        "--actions",
+      ],
+      env: { HOME: home, NODUS_PAIR_PORT: String(addr.port) },
+    }),
+  );
+  assert.equal((await client.listTools()).tools.length, 11);
+  const status = async () =>
+    (await client.callTool({ name: "browser_status", arguments: {} }))
+      .structuredContent?.status;
+  assert.equal(await status(), "port_busy");
+  await new Promise((resolve) => owner.close(resolve));
+  for (let i = 0; i < 40 && (await status()) === "port_busy"; i++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(await status(), "offline");
+});
