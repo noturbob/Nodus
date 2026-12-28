@@ -38,3 +38,9 @@ Test real permission prompts separately. Browser fixtures use temporary extensio
 - `scripts` contains browser tests, packaging and store preview tools.
 
 Keep credentials, browser profiles, logs and generated release archives out of commits. Use the [release checklist](docs/release.md) for packaging.
+
+## License and contributions
+
+Nodus is licensed under the MIT License. By submitting a contribution, you agree that it may be distributed under the project's MIT License. You keep ownership of your contribution. Nodus does not require a Contributor License Agreement (CLA).
+
+Please only contribute work you have the right to submit. Include any third-party license notices required by code or assets you add.

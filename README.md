@@ -84,3 +84,7 @@ Look for the [colored tab label](docs/usage.md#identify-the-boxed-tab). Blue mea
 | Develop, test or package Nodus                          | [Contributing](CONTRIBUTING.md) · [Release checklist](docs/release.md) |
 
 Web chat clients cannot reach the local relay directly. Hosted mode requires a separate deployment, OAuth configuration and a dedicated extension build.
+
+## License
+
+Nodus is available under the [MIT License](LICENSE). Contributions are accepted without a Contributor License Agreement (CLA). See [CONTRIBUTING.md](CONTRIBUTING.md).
