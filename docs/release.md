@@ -1,6 +1,6 @@
 # Desktop pilot 0.1.0
 
-**Release state** — unsigned local review builds. No store submission, public hosting, independent audit or native Safari signing has been completed.
+**Release state** — [GitHub desktop beta](https://github.com/noturbob/Nodus/releases/tag/v0.1.0-beta.1) with unsigned builds. No store submission, public hosting, independent audit or native Safari signing has been completed.
 
 ## Build and verification
 
@@ -16,7 +16,7 @@ From a clean checkout with Node 24+, pnpm 12.28.0 and Python 3.10+, leave NODUS_
 
 **Nodus — Boxed browser control for an AI agent**
 
-Connect an MCP agent to one tab you choose. Review page text before sharing, allow background reading and scrolling, or take over when a site needs you. Clicks and edits require review. A new boxed tab opens Google. Release the box to keep using the page yourself.
+Connect an MCP agent to one tab you choose. Review page text before sharing, allow background reading and scrolling, or take over when a site needs you. Cross-site access allows ordinary link visits, searches and starting a YouTube Short. Site buttons and edits require review. A new boxed tab opens Google. Release the box to keep using the page yourself.
 
 Requires the local Nodus companion, Node.js and a compatible MCP client. The desktop pilot supports setup with Codex CLI or Claude Code. It does not automate CAPTCHAs, provide a sandbox for website scripts, or control every browser surface.
 
