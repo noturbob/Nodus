@@ -87,4 +87,4 @@ Web chat clients cannot reach the local relay directly. Hosted mode requires a s
 
 ## License
 
-Nodus is available under the [MIT License](LICENSE). Contributions are accepted without a Contributor License Agreement (CLA). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Nodus uses the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Contributions are accepted without a Contributor License Agreement (CLA). This custom license excludes Anthropic and Claude from its license grant. It is source-available and is not an OSI-approved open-source license. See [CONTRIBUTING.md](CONTRIBUTING.md).

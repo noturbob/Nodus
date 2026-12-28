@@ -41,6 +41,6 @@ Keep credentials, browser profiles, logs and generated release archives out of c
 
 ## License and contributions
 
-Nodus is licensed under the MIT License. By submitting a contribution, you agree that it may be distributed under the project's MIT License. You keep ownership of your contribution. Nodus does not require a Contributor License Agreement (CLA).
+Nodus uses the MIT + NO CLAUDE License (MITNC-1.0). By submitting a contribution, you agree that it may be distributed under this license. You keep ownership of your contribution. Nodus does not require a Contributor License Agreement (CLA). Review Section 2 of the license before contributing. In particular, contributors and downstream licensees may not knowingly provide the Work or derivatives to an Excluded Party. This custom license is source-available and is not OSI-approved.
 
 Please only contribute work you have the right to submit. Include any third-party license notices required by code or assets you add.
