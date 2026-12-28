@@ -4,7 +4,7 @@ import { request } from "node:http";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { relayProtocol } from "@nodus/protocol";
+import { actionOutcome, relayProtocol } from "@nodus/protocol";
 import WebSocket from "ws";
 import { createApp } from "./app.ts";
 
@@ -203,8 +203,33 @@ test("actions require opt-in, authorization, strict arguments and a matching res
   assert.deepEqual(JSON.parse(message.slice(44)), {
     ...click.arguments,
     kind: "click",
+    resultVersion: 2,
   });
   socket.send(`snapshot:${id}:done`);
+  const probeFrame = once(socket, "message");
+  const probe = client.callTool({ name: "box_status", arguments: {} });
+  const request = String((await probeFrame)[0]);
+  assert.match(request, /^box:.*:status$/);
+  socket.send(`box-result:${request.split(":")[1]}:manual`);
+  assert.deepEqual((await probe).content, [{ type: "text", text: "manual" }]);
   socket.send(`result:${id}:blocked`);
   assert.equal((await result).isError, true);
+});
+
+test("action diagnostics require a negotiated version and preserve uncertain results", () => {
+  for (const reason of [
+    "denied",
+    "stale",
+    "paused",
+    "handoff",
+    "completed",
+    "unsupported",
+    "permission",
+  ]) {
+    assert.equal(actionOutcome(reason, undefined), "blocked");
+    assert.equal(actionOutcome(reason, 2), reason);
+  }
+  assert.equal(actionOutcome("unknown", undefined), "unknown");
+  assert.equal(actionOutcome("unknown", 2), "unknown");
+  assert.equal(actionOutcome("arbitrary text", 2), "blocked");
 });

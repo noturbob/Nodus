@@ -21,7 +21,18 @@ export type Action = { snapshotId: string } & (
   | { kind: "navigate"; url: string }
 );
 export const actionFrame = /^action:([a-f0-9-]{36}):(.{1,16000})$/;
-export const actionResult = /^result:([a-f0-9-]{36}):(done|blocked|unknown)$/;
+// A new relay opts in per request. Older workers ignore the extra JSON field.
+export const actionResult =
+  /^result:([a-f0-9-]{36}):(done|blocked|unknown|denied|stale|paused|handoff|completed|permission|unsupported)$/;
+export function actionOutcome(text: string, version: unknown) {
+  if (text === "done" || text === "unknown") return text;
+  return version === 2 &&
+    /^(denied|stale|paused|handoff|completed|permission|unsupported)$/.test(
+      text,
+    )
+    ? text
+    : "blocked";
+}
 export function parseAction(json: string): Action | undefined {
   try {
     const a = JSON.parse(json);

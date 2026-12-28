@@ -200,6 +200,11 @@ try {
       const response = await review(action(), mode);
       console.log(kind, mode);
       assert.equal(response.isError, mode !== "approve");
+      if (mode === "deny" || mode === "edited" || mode === "stale")
+        assert.equal(
+          response.structuredContent.reason,
+          mode === "deny" ? "denied" : "stale",
+        );
       assert.equal((await action()).isError, true);
       if (kind === "click" && args.ref === "e2")
         assert.equal(
@@ -350,6 +355,7 @@ try {
     });
     await panel.waitForSelector("#preview");
     await marker("Nodus · AI");
+    assert.equal(await state(), "running");
     await click("pause");
     await marker("Nodus · Paused");
     assert.equal((await pending).isError, true);
@@ -495,7 +501,7 @@ try {
       const buy = act({ kind: "click", ref: "e1" });
       await panel.waitForSelector("#deny");
       await click("deny");
-      assert.equal(await buy, "blocked");
+      assert.equal(await buy, "denied");
       assert.equal(
         await act({ kind: "search", query: "pink headphones" }),
         "done",

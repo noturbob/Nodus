@@ -27,6 +27,22 @@ All six tools take the latest `snapshotId`.
 
 Never send secrets through these tools. The relay receives proposed values before approval. Website scripts can transmit edits immediately, open windows or redirect to another site, even from ordinary buttons. Same-origin checks apply to the initial destination. Do sensitive tasks manually. In manual mode, clicks, typing and navigation require foreground approval. The extension does not enforce a network sandbox.
 
+## Diagnosing an action
+
+An action reply includes human-readable text and MCP `structuredContent`. The `elapsedMs` field measures the server's wait for an action reply, including any time spent on human review. It excludes model reasoning and later page loading. A status call can run while a review is open.
+
+| Reason                           | Next step                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `done`                           | Dispatch was reported. Verify the page before assuming success.                                                   |
+| `stale`                          | The page or target changed before dispatch. Request a fresh snapshot and reassess.                                |
+| `denied`                         | Respect the user's decision. Do not retry.                                                                        |
+| `paused`, `handoff`, `completed` | Check box status and wait for the user. A completed box must be released.                                         |
+| `permission`, `unsupported`      | Resolve browser access or ask for help with an unsupported target.                                                |
+| `blocked`                        | The cause is unspecified. Older extensions can return this for multiple reasons. Check the box before proceeding. |
+| `unknown`                        | Dispatch is uncertain. Never automatically replay the action.                                                     |
+
+The `dispatch` field distinguishes `dispatched`, `not_dispatched`, `blocked` and `uncertain`. The relay requests detailed results with `resultVersion: 2` inside the action frame. An older peer can continue using the original three results.
+
 ## A reliable request sequence
 
 1. Call `browser_status` and expect `boxed`. Check `box_status`. Stop for a user handoff if paused or waiting.

@@ -192,7 +192,7 @@ export function page(
       location.href !== saved.href ||
       saved.base !== document.baseURI
     )
-      return "";
+      return "stale";
     // Preserve the live snapshot for manual preview if an action needs review.
     if (auto && (action.kind === "click" || action.kind === "navigate")) {
       const target =
@@ -276,7 +276,7 @@ export function page(
         entry.node.value !== entry.value) ||
       entry.markup !== entry.node.outerHTML
     )
-      return background && (auto || action.kind === "jump") ? "stale" : "";
+      return "stale";
     const el = entry.node;
     const label = `${location.origin} • ${action.ref} • ${entry.label}`;
     if (action.kind === "jump") {

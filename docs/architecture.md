@@ -52,7 +52,7 @@ The UI receives a session-storage projection with mode, deadline, notices and bo
 
 ## Human handoff
 
-Authenticated box signals share the relay's single pending request slot. A matching socket, request ID and reply type are required. Only the extension UI can resume a waiting task. Help and completion discard the grant and outstanding references before presenting an alert. Waiting survives navigation. Completion requires releasing the selection. The worker restores a stored hold only for the same selected tab and keeps automatic access disabled during the hold.
+Actions, snapshots, help and completion share one pending slot. A read-only box status probe has a separate slot with a three-second timeout so it can finish during review. It cannot approve or cancel a pending action. A matching socket, request ID and reply type are required. Only the extension UI can resume a waiting task. Help and completion discard the grant and outstanding references before presenting an alert. Waiting survives navigation. Completion requires releasing the selection. The worker restores a stored hold only for the same selected tab and keeps automatic access disabled during the hold.
 
 Desktop alerts use fixed messages. Notification clicks recheck the current alert ID and selected tab before requesting focus. A click grants no access. No arbitrary agent text or page contents are included in the alert.
 

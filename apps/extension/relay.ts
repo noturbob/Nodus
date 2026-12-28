@@ -1,5 +1,6 @@
 import {
   actionFrame,
+  actionOutcome,
   type BoxSignal,
   heartbeatMs,
   parseAction,
@@ -112,9 +113,14 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
         const frame = actionFrame.exec(data);
         if (frame) {
           const command = parseAction(frame[2]);
+          const version =
+            command && "resultVersion" in command
+              ? command.resultVersion
+              : undefined;
           const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;
           const send = (text: string) => {
-            if (alive()) ws.send(`result:${frame[1]}:${text || "blocked"}`);
+            if (alive())
+              ws.send(`result:${frame[1]}:${actionOutcome(text, version)}`);
           };
           if (!command || key.includes("-read-")) return send("");
           void reads.begin(frame[1], send, alive, command);

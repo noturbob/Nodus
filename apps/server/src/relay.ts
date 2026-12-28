@@ -29,6 +29,7 @@ export class Relay {
     for (const client of this.clients) client.terminate();
     this.clients.clear();
     this.review?.finish();
+    this.probe?.finish();
     this.pending?.finish("offline");
   }
   private pending?: {
@@ -38,6 +39,7 @@ export class Relay {
     result: Promise<Status>;
   };
 
+  private probe?: Relay["review"];
   private review?: {
     socket: WebSocket;
     id: string;
@@ -45,28 +47,29 @@ export class Relay {
     finish: (text?: string) => void;
   };
   async request(signal: AbortSignal, action?: Action | BoxSignal) {
-    if (signal.aborted || this.clients.size !== 1 || this.review) return;
+    const slot = action === "status" ? "probe" : "review";
+    if (signal.aborted || this.clients.size !== 1 || this[slot]) return;
     const [socket] = this.clients;
     const id = randomUUID();
     const { promise, resolve } = Promise.withResolvers<string | undefined>();
     const cancel = () => finish();
-    const timer = setTimeout(cancel, snapshotTimeout);
+    const timer = setTimeout(cancel, slot === "probe" ? 3000 : snapshotTimeout);
     const finish = (text?: string) => {
       clearTimeout(timer);
       signal.removeEventListener("abort", cancel);
-      this.review = undefined;
+      this[slot] = undefined;
       if (!text && socket.readyState === 1) socket.send(`cancel:${id}`);
       resolve(text);
     };
     const kind =
       typeof action === "string" ? "box" : action ? "action" : "snapshot";
-    this.review = { socket, id, finish, kind };
+    this[slot] = { socket, id, finish, kind };
     signal.addEventListener("abort", cancel, { once: true });
     socket.send(
       typeof action === "string"
         ? `box:${id}:${action}`
         : action
-          ? `action:${id}:${JSON.stringify(action)}`
+          ? `action:${id}:${JSON.stringify({ ...action, resultVersion: 2 })}`
           : `snapshot:${id}`,
     );
     return promise;
@@ -76,6 +79,7 @@ export class Relay {
     this.pairing.reset();
     this.clients.add(socket);
     this.review?.finish();
+    this.probe?.finish();
     this.pending?.finish("multiple");
     const timer = setTimeout(() => socket.terminate(), heartbeatMs * 3);
     socket.on("close", () => {
@@ -83,6 +87,7 @@ export class Relay {
       this.pairing.reset();
       this.clients.delete(socket);
       if (this.review?.socket === socket) this.review.finish();
+      if (this.probe?.socket === socket) this.probe.finish();
       if (this.pending?.socket === socket) this.pending.finish("offline");
     });
     socket.on("message", (frame, binary) => {
@@ -100,6 +105,10 @@ export class Relay {
       const box = signalReply.exec(text);
       const reply = box ?? result ?? snapshotReply.exec(text);
       if (reply) {
+        if (box && this.probe?.socket === socket && this.probe.id === box[1]) {
+          this.probe.finish(box[2]);
+          return;
+        }
         if (
           this.review?.socket === socket &&
           reply[1] === this.review.id &&

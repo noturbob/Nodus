@@ -271,7 +271,12 @@ export function approvals() {
     async signal(signal: BoxSignal, alive: () => boolean) {
       await ready;
       const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
-      if (!alive() || !relayEnabled || typeof box !== "number" || current)
+      if (
+        !alive() ||
+        !relayEnabled ||
+        typeof box !== "number" ||
+        (current && signal !== "status")
+      )
         return "blocked";
       if (signal !== "status") activity.signal(box, signal);
       return activity.state;
@@ -301,10 +306,18 @@ export function approvals() {
       await ready;
       const { box, relayEnabled } = await store.get(["box", "relayEnabled"]);
       const grant = activity.current;
-      if (activity.held || !relayEnabled || grant?.paused) return send("");
+      if (!relayEnabled) return send("");
+      if (activity.held || grant?.paused)
+        return send(
+          command
+            ? activity.state === "waiting"
+              ? "handoff"
+              : activity.state
+            : "",
+        );
       if (!alive() || current || typeof box !== "number") return send("");
       if (command && (shared?.id !== command.snapshotId || shared.tab !== box))
-        return send("");
+        return send("stale");
       activity.withdraw();
       shared = undefined;
       const req: Request = {
@@ -388,6 +401,7 @@ export function approvals() {
             reason === "payment"
           ) {
             req.busy = false;
+            if (command) finish("handoff");
             activity.signal(box, reason);
             return;
           }
@@ -395,7 +409,7 @@ export function approvals() {
           if (command && reason === "stale") {
             req.busy = false;
             activity.record("Page changed. Request a fresh snapshot");
-            finish();
+            finish("stale");
             return;
           }
           if (!frame?.result) {
@@ -416,12 +430,13 @@ export function approvals() {
                   : "Snapshot shared automatically",
           );
           finish(command ? "done" : frame.result);
-        } catch {
-          if (req === current)
-            activity.stop(
-              "Access interrupted",
-              "Open the boxed tab and click Nodus to review access again.",
-            );
+        } catch (error) {
+          if (req !== current) return;
+          if (command && missingHost(error)) finish("permission");
+          activity.stop(
+            "Access interrupted",
+            "Open the boxed tab and click Nodus to review access again.",
+          );
         }
         return;
       }
@@ -437,7 +452,7 @@ export function approvals() {
         throw new Error("This request expired.");
       if (action === "deny") {
         activity.publish("Request denied");
-        finish();
+        finish(req.command ? "denied" : "");
         return;
       }
       const tab = await browser.tabs.get(req.tab);
@@ -477,8 +492,12 @@ export function approvals() {
           ],
         });
         if (current !== req) return;
+        if (req.command && frame?.result === "stale") {
+          finish("stale");
+          throw new Error("Target changed. Request a fresh snapshot.");
+        }
         if (!frame?.result) {
-          finish();
+          finish(req.command && frame?.result === "" ? "unsupported" : "");
           throw new Error(
             "Page or target unavailable. Request a new snapshot.",
           );
@@ -493,7 +512,8 @@ export function approvals() {
         return req.preview;
       } catch (error) {
         const denied = missingHost(error);
-        if (current === req && (execute || !denied)) finish();
+        if (current === req && (execute || !denied))
+          finish(denied && req.command ? "permission" : "");
         if (denied) throw new Error(accessHint);
         throw error;
       }

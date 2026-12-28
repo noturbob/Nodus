@@ -186,20 +186,48 @@ export function makeMcp(
             const action = parseAction(
               JSON.stringify({ ...(args as object), kind }),
             );
+            const started = performance.now();
             const outcome = action
               ? await relay.request(
                   AbortSignal.any([extra.signal, lifetime]),
                   action,
                 )
               : "blocked";
-            const text =
-              outcome === "done"
-                ? "Action dispatched. Request a fresh snapshot."
-                : outcome === "blocked"
-                  ? "Blocked, declined or stale. Check the tab with the user."
-                  : "Action unconfirmed. Check the page before proceeding. Do not retry.";
+            const messages: Record<string, string> = {
+              done: "Action dispatched. Request a fresh snapshot.",
+              stale:
+                "Target changed before dispatch. Take a fresh snapshot and reassess the target.",
+              denied: "User denied this action. Stop and do not retry.",
+              paused: "Box paused. Wait for the user to resume.",
+              handoff:
+                "Human assistance required. Wait for the user to resume.",
+              completed:
+                "Task completed. Release the box before starting another task.",
+              permission:
+                "Browser access missing. Ask the user to grant access on the boxed tab.",
+              unsupported:
+                "Action unavailable for this target. Inspect supported controls or request help.",
+              blocked:
+                "Action blocked. Check box_status with the user before continuing.",
+              unknown:
+                "Action unconfirmed. Check the page before proceeding. Do not retry.",
+            };
+            const reason = outcome ?? "unknown";
+            const text = messages[reason];
             return {
-              isError: outcome !== "done",
+              isError: reason !== "done",
+              structuredContent: {
+                reason,
+                elapsedMs: Math.round(performance.now() - started),
+                dispatch:
+                  reason === "done"
+                    ? "dispatched"
+                    : reason === "unknown"
+                      ? "uncertain"
+                      : reason === "blocked"
+                        ? "blocked"
+                        : "not_dispatched",
+              },
               content: [{ type: "text" as const, text }],
             };
           },
