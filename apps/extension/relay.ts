@@ -119,8 +119,16 @@ export function initRelay(reads: ReturnType<typeof approvals>) {
               : undefined;
           const alive = () => socket === ws && ws.readyState === WebSocket.OPEN;
           const send = (text: string) => {
-            if (alive())
-              ws.send(`result:${frame[1]}:${actionOutcome(text, version)}`);
+            if (!alive()) return;
+            if (
+              version === 2 &&
+              command?.observe === true &&
+              text.startsWith(`snapshotId: ${frame[1]}\n`)
+            ) {
+              ws.send(`observed:${frame[1]}:${text}`);
+              return;
+            }
+            ws.send(`result:${frame[1]}:${actionOutcome(text, version)}`);
           };
           if (!command || key.includes("-read-")) return send("");
           void reads.begin(frame[1], send, alive, command);

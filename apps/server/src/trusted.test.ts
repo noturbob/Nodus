@@ -106,7 +106,7 @@ test("a busy port does not prevent discovery and recovers after release", {
       env: { HOME: home, NODUS_PAIR_PORT: String(addr.port) },
     }),
   );
-  assert.equal((await client.listTools()).tools.length, 11);
+  assert.equal((await client.listTools()).tools.length, 13);
   const status = async () =>
     (await client.callTool({ name: "browser_status", arguments: {} }))
       .structuredContent?.status;

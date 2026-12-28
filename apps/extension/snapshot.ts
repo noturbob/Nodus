@@ -29,6 +29,8 @@ type Request = {
   origin?: string;
   command?: Action;
   busy?: boolean;
+  navigation: number;
+  dispatched?: boolean;
   remembered: boolean;
 };
 export function approvals() {
@@ -81,7 +83,22 @@ export function approvals() {
     clearTimeout(timer);
     badge(activity.current?.paused ? "II" : activity.current ? "ON" : "");
     void store.remove("readId");
-    request.send(request.busy && !text ? "unknown" : text);
+    // A scan can move the page before permission changes or a handoff.
+    if (
+      request.command?.kind === "find" &&
+      request.dispatched &&
+      !text.startsWith("snapshotId: ")
+    ) {
+      request.send("interrupted");
+      return;
+    }
+    request.send(
+      request.dispatched && !text
+        ? "done"
+        : request.busy && !text
+          ? "unknown"
+          : text,
+    );
   }
   void store.remove("readId");
   // Reauthenticate the remembered device before restoring a suspended worker.
@@ -134,7 +151,10 @@ export function approvals() {
             url.startsWith(grant.origin + "/"))
         ) {
           shared = undefined;
-          if (current?.tab === id && !current.busy) finish();
+          if (current?.tab === id) {
+            current.navigation++;
+            if (current.command && !current.busy) finish("stale");
+          }
           return;
         }
         const granted = !!grant;
@@ -318,6 +338,11 @@ export function approvals() {
       if (!alive() || current || typeof box !== "number") return send("");
       if (command && (shared?.id !== command.snapshotId || shared.tab !== box))
         return send("stale");
+      if (
+        command?.kind === "find" &&
+        (!grant || grant.tab !== box || !command.observe)
+      )
+        return send("unsupported");
       activity.withdraw();
       shared = undefined;
       const req: Request = {
@@ -325,6 +350,7 @@ export function approvals() {
         tab: box,
         command,
         remembered,
+        navigation: 0,
         expires: Date.now() + snapshotTimeout,
         send,
       };
@@ -344,7 +370,10 @@ export function approvals() {
         grant &&
         grant.tab === box &&
         (!command ||
-          (acrossSites && command.kind !== "fill") ||
+          (acrossSites &&
+            command.kind !== "fill" &&
+            command.kind !== "press") ||
+          command.kind === "find" ||
           command.kind === "scroll" ||
           command.kind === "jump" ||
           (command.kind === "search" && grant.query === command.query))
@@ -352,87 +381,199 @@ export function approvals() {
         if (command?.kind === "search") grant.query = undefined;
         req.busy = !!command;
         try {
-          if (acrossSites) {
-            // Let a just-dispatched navigation settle before taking a fresh snapshot.
-            // Never replay commands when the document changes.
-            if (!command) {
-              for (
-                let attempt = 0;
-                attempt < 30 && current === req;
-                attempt++
-              ) {
-                if ((await browser.tabs.get(box)).status !== "loading") break;
-                await new Promise((resolve) => setTimeout(resolve, 100));
+          const valid = () =>
+            current === req &&
+            grant === activity.current &&
+            !grant.paused &&
+            alive() &&
+            Date.now() < req.expires;
+          // Retry observations only. Never run a command from the readiness loop twice.
+          let operation = command;
+          let awaitNavigation = false;
+          let checkingPlayback = false;
+          let findStep = 0;
+          const until = Date.now() + 2400;
+          let delay = 40;
+          while (valid()) {
+            if (
+              command?.kind === "find" &&
+              (req.navigation || Date.now() >= until)
+            ) {
+              finish(req.dispatched ? "done" : "stale");
+              return;
+            }
+            if (acrossSites) {
+              const allowed = await browser.permissions.contains({
+                origins: [webOrigin],
+              });
+              if (!valid()) return;
+              if (!allowed) {
+                activity.stop("Website permission removed");
+                return;
               }
             }
-            const allowed = await browser.permissions.contains({
-              origins: [webOrigin],
+            if (!operation && grant.origin) {
+              const loading =
+                (await browser.tabs.get(box)).status === "loading";
+              if (!valid()) return;
+              if (loading || (awaitNavigation && req.navigation === 0)) {
+                if (Date.now() < until) {
+                  await new Promise((resolve) => setTimeout(resolve, delay));
+                  delay = Math.min(250, delay * 2);
+                  continue;
+                }
+                if (awaitNavigation) {
+                  finish("done");
+                  return;
+                }
+              }
+            }
+            if (!valid()) return;
+            const revisionAtStart = req.navigation;
+            const [frame] = await scripting().executeScript({
+              target: { tabId: box, frameIds: [0] },
+              func: page,
+              args: [
+                operation?.kind === "find" ? id : (operation?.snapshotId ?? id),
+                snapshotLimit,
+                operation ?? null,
+                !!operation,
+                {
+                  findStep,
+                  anchor: grant.anchor,
+                  deadline: req.expires,
+                  origin: acrossSites ? undefined : grant.origin,
+                  acrossSites,
+                },
+                hostedOrigin,
+              ],
             });
-            if (current !== req || grant !== activity.current || !alive())
-              return;
-            if (!allowed) {
-              activity.stop("Website permission removed");
+            if (!valid()) return;
+            if (!operation && req.navigation !== revisionAtStart) {
+              if (Date.now() >= until) {
+                finish();
+                return;
+              }
+              continue;
+            }
+            const reason = frame?.result;
+            if (
+              reason === "captcha" ||
+              reason === "login" ||
+              reason === "verification" ||
+              reason === "payment"
+            ) {
+              req.busy = false;
+              if (command) finish(operation ? "handoff" : "done");
+              activity.signal(box, reason);
               return;
             }
-          }
-          const [frame] = await scripting().executeScript({
-            target: { tabId: box, frameIds: [0] },
-            func: page,
-            args: [
-              command?.snapshotId ?? id,
-              snapshotLimit,
-              command ?? null,
-              !!command,
-              {
-                anchor: grant.anchor,
-                deadline: req.expires,
-                origin: acrossSites ? undefined : grant.origin,
-                acrossSites,
-              },
-              hostedOrigin,
-            ],
-          });
-          if (req !== current || grant !== activity.current || !alive()) return;
-          const reason = frame?.result;
-          if (
-            reason === "captcha" ||
-            reason === "login" ||
-            reason === "verification" ||
-            reason === "payment"
-          ) {
-            req.busy = false;
-            if (command) finish("handoff");
-            activity.signal(box, reason);
-            return;
-          }
-          if (command && reason === "review") return review();
-          if (command && reason === "stale") {
-            req.busy = false;
-            activity.record("Page changed. Request a fresh snapshot");
-            finish("stale");
-            return;
-          }
-          if (!frame?.result) {
-            activity.stop(
-              "Read blocked",
-              "Background access ended. Check the page for login, verification or payment fields before sharing again.",
+            if (operation?.kind === "find") {
+              if (req.navigation) {
+                finish();
+                return;
+              }
+              if (reason === "advanced" && findStep < 3) {
+                req.dispatched = true;
+                findStep++;
+                await new Promise((resolve) => setTimeout(resolve, 120));
+                continue;
+              }
+              if (reason?.startsWith(`snapshotId: ${id}\n`)) {
+                shared = { id, tab: box };
+                activity.record(`Scanned ${findStep + 1} viewports`);
+                finish(reason);
+                return;
+              }
+              if (reason === "stale") {
+                finish(req.dispatched ? "done" : "stale");
+                return;
+              }
+              finish();
+              return;
+            }
+            if (
+              checkingPlayback &&
+              !operation &&
+              Date.now() < until &&
+              reason?.startsWith(`snapshotId: ${id}\n[Short `) &&
+              /^\[Short (starting|buffering|playback unconfirmed)\]$/.test(
+                reason.split("\n")[1] ?? "",
+              )
+            ) {
+              await new Promise((resolve) => setTimeout(resolve, 150));
+              continue;
+            }
+            if (!operation && reason === "loading") {
+              if (Date.now() >= until) {
+                activity.record("Page still loading. Try a fresh snapshot.");
+                finish(command ? "done" : "");
+                return;
+              }
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              delay = Math.min(250, delay * 2);
+              continue;
+            }
+            if (
+              operation &&
+              reason &&
+              reason !== "stale" &&
+              reason !== "review" &&
+              operation.observe === true &&
+              (operation.kind === "scroll" ||
+                operation.kind === "jump" ||
+                acrossSites)
+            ) {
+              req.dispatched = true;
+              checkingPlayback = reason === "playback";
+              awaitNavigation =
+                reason !== "playback" &&
+                operation.kind !== "scroll" &&
+                operation.kind !== "jump";
+              operation = undefined;
+              // Yield for scroll handlers or the first navigation event.
+              await new Promise((resolve) =>
+                setTimeout(resolve, reason === "playback" ? 250 : 20),
+              );
+              continue;
+            }
+            if (command && reason === "review") return review();
+            if (command && reason === "stale") {
+              req.busy = false;
+              activity.record("Page changed. Request a fresh snapshot");
+              finish("stale");
+              return;
+            }
+            if (!frame?.result) {
+              activity.stop(
+                "Read blocked",
+                "Background access ended. Check the page for login, verification or payment fields before sharing again.",
+              );
+              return;
+            }
+            if (!operation) {
+              if (!reason?.startsWith(`snapshotId: ${id}\n`)) {
+                finish(command ? "done" : "");
+                return;
+              }
+              shared = { id, tab: box };
+            }
+            activity.record(
+              command?.kind === "search"
+                ? "Search dispatched"
+                : command?.kind === "jump"
+                  ? "Jumped to target"
+                  : command
+                    ? "Automatic " + command.kind
+                    : "Snapshot shared automatically",
             );
+            finish(operation ? "done" : frame.result);
             return;
           }
-          if (!command) shared = { id, tab: box };
-          activity.record(
-            command?.kind === "search"
-              ? "Search dispatched"
-              : command?.kind === "jump"
-                ? "Jumped to target"
-                : command
-                  ? "Automatic " + command.kind
-                  : "Snapshot shared automatically",
-          );
-          finish(command ? "done" : frame.result);
         } catch (error) {
           if (req !== current) return;
-          if (command && missingHost(error)) finish("permission");
+          if (command && missingHost(error))
+            finish(req.dispatched ? "done" : "permission");
           activity.stop(
             "Access interrupted",
             "Open the boxed tab and click Nodus to review access again.",

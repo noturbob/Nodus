@@ -4,7 +4,12 @@ import { request } from "node:http";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { actionOutcome, relayProtocol } from "@nodus/protocol";
+import {
+  actionOutcome,
+  observedResult,
+  relayProtocol,
+  snapshotLimit,
+} from "@nodus/protocol";
 import WebSocket from "ws";
 import { createApp } from "./app.ts";
 
@@ -204,6 +209,7 @@ test("actions require opt-in, authorization, strict arguments and a matching res
     ...click.arguments,
     kind: "click",
     resultVersion: 2,
+    observe: true,
   });
   socket.send(`snapshot:${id}:done`);
   const probeFrame = once(socket, "message");
@@ -232,4 +238,13 @@ test("action diagnostics require a negotiated version and preserve uncertain res
   assert.equal(actionOutcome("unknown", undefined), "unknown");
   assert.equal(actionOutcome("unknown", 2), "unknown");
   assert.equal(actionOutcome("arbitrary text", 2), "blocked");
+});
+
+test("action observations bind the new snapshot ID and limit payloads", () => {
+  const id = crypto.randomUUID();
+  const reply = (snapshotId: string, length: number) =>
+    `observed:${id}:${("snapshotId: " + snapshotId + "\n").padEnd(length, "x")}`;
+  assert(observedResult.test(reply(id, snapshotLimit)));
+  assert(!observedResult.test(reply(id, snapshotLimit + 1)));
+  assert(!observedResult.test(reply(crypto.randomUUID(), 100)));
 });

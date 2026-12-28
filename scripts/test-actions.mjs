@@ -183,7 +183,15 @@ try {
       );
       return r.content[0].text.split("\n")[0].split(" ")[1];
     }
+    await tab.evaluate(() => {
+      window.keys = [];
+      document
+        .querySelector("input")
+        .addEventListener("keydown", (event) => window.keys.push(event.key));
+    });
     for (const [kind, args, mode = "approve"] of [
+      ["press", { ref: "e1", key: "Enter" }, "deny"],
+      ["press", { ref: "e1", key: "ArrowDown" }],
       ["jump", { ref: "s2" }, "deny"],
       ["click", { ref: "e3" }, "deny"],
       ["click", { ref: "e2" }, "deny"],
@@ -198,6 +206,8 @@ try {
       const snapshotId = await snap();
       const action = () => read(`browser_${kind}`, { snapshotId, ...args });
       const response = await review(action(), mode);
+      if (mode === "approve")
+        assert.doesNotMatch(response.content[0].text, /snapshotId:/);
       console.log(kind, mode);
       assert.equal(response.isError, mode !== "approve");
       if (mode === "deny" || mode === "edited" || mode === "stale")
@@ -206,6 +216,11 @@ try {
           mode === "deny" ? "denied" : "stale",
         );
       assert.equal((await action()).isError, true);
+      if (kind === "press")
+        assert.deepEqual(
+          await tab.evaluate(() => window.keys),
+          mode === "deny" ? [] : ["ArrowDown"],
+        );
       if (kind === "click" && args.ref === "e2")
         assert.equal(
           await tab.evaluate(() => !!window.didClick),
@@ -305,11 +320,61 @@ try {
       );
       await enable();
     }
+    async function find(text) {
+      const top = (await read()).content[0].text;
+      return read("browser_find", {
+        text,
+        snapshotId: top.split("\n")[0].split(" ")[1],
+      });
+    }
+    await tab.evaluate(() => {
+      const target = document.createElement("p");
+      target.id = "goal";
+      target.style.cssText = "position:absolute;top:1100px";
+      target.textContent = "Needle";
+      document.body.append(target);
+    });
+    const found = await find("needle");
+    assert.match(found.content[0].text, /\[find found after [12] scrolls\]/);
+    assert.match(
+      (await find("absent")).content[0].text,
+      /\[find (limit|end) after [123] scrolls\]/,
+    );
+    await tab.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    assert.match(
+      (await find("absent")).content[0].text,
+      /\[find end after 0 scrolls\]/,
+    );
+    await tab.evaluate(() => {
+      document.querySelector("#goal").remove();
+      window.scrollTo(0, 0);
+    });
+    const scan = find("not present");
+    await tab.waitForFunction(() => scrollY > 0, null, { polling: 20 });
+    await click("pause");
+    const interrupted = await scan;
+    assert.equal(interrupted.structuredContent.reason, "interrupted");
+    assert.equal(interrupted.structuredContent.dispatch, "dispatched");
+    assert.doesNotMatch(interrupted.content[0].text, /snapshotId:/);
+    await panel.waitForSelector("#resume");
+    assert.equal(await state(), "paused");
+    await click("resume");
+    await panel.waitForSelector("#pause");
+    await tab.evaluate(() => window.scrollTo(0, 0));
+    console.log("Bounded text search, end detection and pause passed");
     const auto = await read();
     assert.match(auto.content[0].text, /Example/);
     const snapshotId = auto.content[0].text.split("\n")[0].split(" ")[1];
     const scroll = await read("browser_scroll", { snapshotId, pixels: 200 });
     assert.equal(scroll.isError, false);
+    assert.match(
+      scroll.content[0].text,
+      /^snapshotId: .*\n[\s\S]*\[scroll 200px/,
+    );
+    assert.notEqual(
+      scroll.content[0].text.split("\n")[0].split(" ")[1],
+      snapshotId,
+    );
     assert.equal(await tab.evaluate(() => scrollY), 200);
     assert.equal(
       await sw.evaluate(async () => {
@@ -480,6 +545,32 @@ try {
       assert.match(await waiting, /Example/);
       await panel.waitForSelector("#pause");
       console.log("Direct access before and during a pending read passed");
+      await tab.evaluate(() => {
+        document.body.innerHTML = "";
+      });
+      const delayed = request();
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      await tab.evaluate(() => {
+        document.body.innerHTML = "<h1>Loaded after hydration</h1>";
+      });
+      assert.match(await delayed, /Loaded after hydration/);
+      await tab.evaluate(() => {
+        document.body.innerHTML = "";
+      });
+      const cancelled = request();
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      await click("pause");
+      await panel.waitForSelector("#resume");
+      assert.equal(await cancelled, "");
+      await tab.evaluate(() => {
+        document.body.innerHTML = "<h1>Restored</h1>";
+      });
+      await click("resume");
+      await panel.waitForSelector("#pause");
+      assert.match(await request(), /Restored/);
+      console.log(
+        "Empty document recovery and pause during readiness wait passed",
+      );
       await tab.goto("https://www.google.com/");
       await panel.getByText("Manual review", { exact: true }).waitFor();
       assert.equal(await panel.locator("#pause").isVisible(), false);
@@ -495,16 +586,30 @@ try {
           ...action,
         });
       }
-      assert.equal(await act({ kind: "click", ref: "e1" }), "done");
+      const googleId = (await request()).split("\n")[0].split(" ")[1];
+      await tab.evaluate(() => {
+        const link = document.querySelector("a");
+        link.replaceWith(link.cloneNode(true));
+      });
+      const landed = await relay.request(AbortSignal.timeout(5000), {
+        kind: "click",
+        snapshotId: googleId,
+        ref: "e1",
+      });
+      assert.match(landed, /^snapshotId: [^\n]+\n[\s\S]*Destination/);
       await tab.waitForURL("https://example.org/");
       assert.equal(ctx.pages().length, pages);
-      const buy = act({ kind: "click", ref: "e1" });
+      const buy = relay.request(AbortSignal.timeout(5000), {
+        kind: "click",
+        ref: "e1",
+        snapshotId: landed.split("\n")[0].split(" ")[1],
+      });
       await panel.waitForSelector("#deny");
       await click("deny");
       assert.equal(await buy, "denied");
-      assert.equal(
+      assert.match(
         await act({ kind: "search", query: "pink headphones" }),
-        "done",
+        /Search fixture/,
       );
       await tab.waitForURL("**/search?q=pink+headphones");
       assert.match(await request(), /Search fixture/);
@@ -518,9 +623,9 @@ try {
         }),
       );
       await tab.goto("https://www.amazon.in/");
-      assert.equal(
+      assert.match(
         await act({ kind: "search", query: "pink headphones under 300" }),
-        "done",
+        /Amazon fixture/,
       );
       await tab.waitForURL(
         "https://www.amazon.in/s?k=pink+headphones+under+300",

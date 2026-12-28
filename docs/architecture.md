@@ -46,7 +46,7 @@ A shared snapshot grants one attempt against its bound tab. The isolated top fra
 
 An explicit local opt-in after a manually shared snapshot binds an in-memory grant to the tab, the isolated document marker, the exact URL and the current connection. The snapshot ID prefix is a confirmation step, not proof of agent identity. All holders of the local bearer token share this authority.
 
-Background access supports snapshots, scrolling, jumps and exact preapproved Google searches. Cross-site mode also allows repeated searches, listed HTTPS links and current-site home navigation. The link check uses URL and label heuristics. It cannot guarantee that a GET is free of side effects. Buttons, flagged links and text edits go through foreground review. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. These document restrictions apply to temporary sessions. Remembered sessions use the origin and reconnection rules below. An interrupted action is never automatically replayed.
+Background access supports snapshots, scrolling, jumps and exact preapproved Google searches. Cross-site mode also allows repeated searches, listed HTTPS links, current-site home navigation and playback of the current YouTube Short. The link check uses URL and label heuristics. It cannot guarantee that a GET is free of side effects. Buttons, flagged links and text edits go through foreground review. The injected function checks the document marker, URL, expiry, operation and sensitive-page indicators before proceeding. The worker verifies the request and grant again before returning data. Manual actions retain the foreground checks. These document restrictions apply to temporary sessions. Remembered sessions use the origin and reconnection rules below. An interrupted action is never automatically replayed.
 
 The UI receives a session-storage projection with mode, deadline, notices and bounded event metadata. Only the worker holds the grant. Neither the popup nor the side panel can restore it from storage.
 
@@ -82,9 +82,17 @@ When a tab update ends background access, the worker posts a fixed notification 
 
 ## In-page navigation
 
-Snapshots expose up to 50 simple text headings with separate section references and up to 100 controls within the existing text and traversal limits. A jump scrolls a referenced element into view. The worker accepts only the latest snapshot for the selected tab. The injected code rechecks the document, URL, node identity, eligibility, label and markup. Replaced targets consume the snapshot and fail without automatically retrying. A heading reference cannot be used to click or fill.
+Snapshots expose up to 50 simple text headings with separate section references and up to 100 controls within the existing text and traversal limits. A jump scrolls a referenced element into view. The worker accepts only the latest snapshot for the selected tab. The injected code rechecks the document, URL, node identity, eligibility, label and markup. Automatic link jumps and link navigation may recover a redrawn anchor only when a unique eligible direct child of the same parent has the original label, destination and target. A changed destination, ambiguous match or replacement during manual approval fails closed. A heading reference cannot be used to click or fill.
 
 A jump uses the same review and background rules as distance scrolling. Scroll handlers on the site can still react. The agent receives no arbitrary selector or script execution capability.
+
+## Readiness and action responses
+
+The worker gives visible elements priority within the snapshot budget, then includes content below and controls above. It waits for a loading tab or temporarily empty document with bounded backoff (about 2.4 seconds). Expiry returns without revoking a still-valid grant for an empty document. Sensitive markers still trigger handoff. The wait never retries an action.
+
+The server sets `observe` on eligible action requests. An automatic scroll or jump can include a fresh snapshot. Cross-site navigation and search require a navigation event before the worker can share a new page in that response. The worker rechecks the active request, grant, scope and connection. If the page changed while reading, discard the result. Manual review returns dispatch status alone.
+
+An `observed` response must match the pending action socket, request ID and embedded snapshot ID. A new snapshot replaces previous references. Older peers continue to use status-only replies.
 
 ## Direct page access
 
@@ -95,3 +103,9 @@ The worker assigns a fresh connection ID after a remembered agent completes auth
 An active grant has no idle or wall-clock expiry. For remembered agents the worker stores the selected tab ID, exact origin or the HTTPS permission pattern, paused flag and device key fingerprint in browser session storage. Every automatic page invocation checks the origin inside the page before reading. Navigation invalidates snapshot references. In cross-site mode the worker checks the optional host permission and the injected reader checks HTTPS eligibility. Single-site mode requires a new grant on origin changes. Browser host permissions remain separate.
 
 After worker suspension or an unexpected connection loss, only a verified connection with the same device key can recover access. A paused tab stays paused. Pending operations, snapshot references and preapproved search terms are discarded. Explicit disconnect, release, browser restart, closing the tab, handoff or completion end access. The setup offer, per-request deadlines and temporary pairing lifetime remain independent.
+
+### Bounded scans and handoffs
+
+A find request runs inside the extension against one approved tab. The first pass verifies the supplied snapshot. Later passes verify the scan ID, document location and base URL. Each advance waits 120 ms before another inspection. An unchanged vertical position stops the scan. A navigation or lost grant ends it without replay. The relay receives only the final observation or an outcome. The scan has no durable queue and cannot resume after a disconnect.
+
+Sensitive-page checks run on each pass. Hidden empty placeholders can be ignored. Password fields, verification frames and payment controls still require caution. Detection is heuristic. Reviewed key events target the original field and remain outside the automatic browsing path.

@@ -60,11 +60,11 @@ Open Nodus on that tab, select **Preview text locally**, inspect the text and ch
 
 ## Choose what the agent can do
 
-| Mode                    | What happens                                                                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Manual review**       | Preview each snapshot before sharing. Review proposed actions individually.                                                                                                         |
-| **Read this site only** | A remembered agent can read across pages on the same origin until the session ends. Action-enabled agents can also scroll and jump.                                                 |
-| **Browse across sites** | A remembered agent can read successive HTTPS sites in the box. With actions enabled it can search and follow ordinary links. Buttons, edits and flagged links still require review. |
+| Mode                    | What happens                                                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Manual review**       | Preview each snapshot before sharing. Review proposed actions individually.                                                                                                                                |
+| **Read this site only** | A remembered agent can read across pages on the same origin until the session ends. Action-enabled agents can also scroll and jump.                                                                        |
+| **Browse across sites** | A remembered agent can read successive HTTPS sites in the box. With actions enabled it can search, follow ordinary links and start a YouTube Short. Buttons, edits and flagged links still require review. |
 
 Look for the [colored tab label](docs/usage.md#identify-the-boxed-tab). Blue means boxed and green means the agent has background access. **Pause** blocks new work. **Stop & disconnect** releases the tab and stops the connection. Nodus can flag a CAPTCHA, login or payment step for you to handle.
 

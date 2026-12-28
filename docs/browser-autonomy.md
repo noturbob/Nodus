@@ -90,3 +90,14 @@ Avoid background screenshots via [captureVisibleTab](https://developer.mozilla.o
 Replay a delayed results page, a 600-link feed, a replaced link, two identical labels, a changed destination, a real challenge and a lost response after dispatch. Test in foreground and background. Release or pause during every wait. Require zero wrong-tab accesses, zero automatic resubmissions and zero post-revocation shares. Keep trigger and approval checks on every operation.
 
 Then compare ten runs per task on identical fixtures before and after. Track completion, p50/p95 wall time, model turns, tool calls, prompt count, repeated states and unknown outcomes. Validate with opt-in live smoke tests on a YouTube recommendation, Amazon product comparison and Krillion landing page. Treat unsupported game input as a separate capability gap. Do not promise game completion from navigation improvements alone.
+
+## Firefox follow-up measurement
+
+Run `NODUS_STUDY=1 python3 scripts/test-firefox.py` after building the extension. The local fixture alternates 20 trials per approach. Each trial reads the page, jumps to Details, checks the destination, scrolls back and checks the starting view. Both approaches use the current extension. The explicit approach requests two redundant snapshots, while the chained approach reuses the observations returned by jump and scroll.
+
+| Approach             | MCP calls per trial | Median  | p95      |
+| -------------------- | ------------------- | ------- | -------- |
+| Explicit reads       | 5                   | 91.3 ms | 100.1 ms |
+| Chained observations | 3                   | 73.2 ms | 79.7 ms  |
+
+This run saved two MCP calls and about 18 ms of median local time. The test includes the HTTP MCP server, relay and Firefox in a background tab. It excludes model inference, external websites and human approval time. It measures the cost of redundant reads on this build. It cannot establish how much faster a particular agent will complete a real task.

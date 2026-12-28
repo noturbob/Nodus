@@ -51,7 +51,7 @@ If Firefox reports missing host permission, select the boxed tab, wait for the w
 
 With a remembered agent, open the selected HTTPS tab and choose **Browse across sites** in the sidebar or popup. Approve the optional browser prompt once. Browser access covers HTTPS websites across tabs until you remove it under **Website permissions**. Nodus authorizes the agent for just this box. Single-site reading remains available without that permission.
 
-An action-enabled agent can search Google, follow ordinary HTTPS links in place, scroll, take fresh snapshots and try different queries. Searches on Amazon India and Flipkart use the site's own search. Buttons, edits and flagged links require review. A read-only key remains read-only. Sensitive page detection can pause the session. Websites may redirect or change state on a link visit, and signed-in content can reach the agent. Use a separate browser profile for untrusted tasks.
+An action-enabled agent can search Google, follow ordinary HTTPS links in place, scroll, take fresh snapshots and try different queries. Searches on Amazon India and Flipkart use the site's own search. The agent can start the visible YouTube Short once. Site buttons, edits and flagged links require review. A read-only key remains read-only. Sensitive page detection can pause the session. Websites may redirect or change state on a link visit, and signed-in content can reach the agent. Use a separate browser profile for untrusted tasks.
 
 ## Use a remembered agent directly
 
@@ -65,7 +65,7 @@ If you prefer reviewing the first snapshot, use the manual flow below.
 
 1. Connect an [authenticated agent](setup.md). For scrolling, enable actions too. Box a normal webpage, keep it in the foreground and ask your agent to call `browser_snapshot` once and wait.
 2. Preview the text in Nodus and choose **Share once**. Within two minutes, choose **Allow background reading**. Remembered agents need no extra code. For temporary connections, ask the agent for the first eight characters of the returned `snapshotId` and enter them under **Optional access** first.
-3. Switch to another tab. Ask the agent to read or scroll the boxed document. The agent must continue calling MCP tools. Nodus does not run a separate agent loop. Both distance scrolling and jumps to listed targets use the same background permission. Every scroll or jump requires a fresh snapshot.
+3. Switch to another tab. Ask the agent to read or scroll the boxed document. The agent must continue calling MCP tools. Nodus does not run a separate agent loop. Both distance scrolling and jumps to listed targets use the same background permission. An automatic scroll or jump can return a new snapshot directly. The agent can use it for the next action without a separate read.
 4. Use **Pause** to cancel pending requests and block further reads and actions. **Resume** allows fresh requests. **Stop & disconnect** releases the box and disconnects the relay without closing your tab. Already dispatched actions cannot be undone.
 
 **Privacy** — In temporary mode the code confirms which snapshot you shared. It does not authenticate an individual agent. Any client holding the server token can request text, including newly loaded content, while the grant is active. Use a trusted machine and a dedicated token. Avoid enabling this on sensitive pages. Automatic checks for authentication, verification and payment fields are best effort. Website scripts may react to scrolling.
@@ -89,3 +89,9 @@ During background reads and scrolls, common CAPTCHA, password, verification and 
 3. Click the desktop alert or **Take over**. Confirm the agent cannot read the page until you resume. After resuming, ask it to check `box_status` and report completion with `box_complete`.
 
 Firefox and Chromium builds request notification permission for reviews, handoffs, completion and navigation that ends background access. If navigation ends access, open the boxed tab and review a fresh snapshot to continue. Desktop messages contain no site details or agent-provided text. Desktop delivery depends on browser and OS settings. Use the badge and panel if alerts are suppressed or on the experimental Safari target.
+
+## Find something further down a page
+
+Enable background reading on the boxed tab. Try asking your agent to “Find the returns policy on this page. Stop if scrolling stalls and summarize what you can see.”
+
+The agent can jump directly to a listed heading or use `browser_find` for up to three downward scrolls per call. It can use the returned snapshot immediately. If the site presents a verification challenge, complete it yourself and resume the box.

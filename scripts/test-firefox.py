@@ -18,7 +18,13 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        self.wfile.write(b'<h1>Example</h1><textarea>private value</textarea><div style="height:1800px"></div><h2>Details</h2><div style="height:1200px"></div>')
+        self.wfile.write(b'<!doctype html><h1>Example</h1><textarea>private value</textarea><div style="height:1800px"></div><h2>Details</h2><div style="height:1200px"></div>')
+        self.wfile.write(b"""<style>
+          main {height:90vh;overflow-y:auto;scroll-snap-type:y mandatory}
+          section {height:90vh;scroll-snap-align:start}
+          h2 {margin:0}
+        </style><main><section><h2>Feed</h2></section><section>Second clip</section><section>Third clip</section></main>""")
+
 
 
 def free_port():
@@ -153,23 +159,41 @@ def run(root, fixture):
                     samples[tool].append((time.perf_counter() - start) * 1000)
                     return result
 
-                for _ in range(20):
+                tasks = {"explicit": [], "chained": []}
+                for run in range(40):
+                    mode = ("explicit", "chained")[run % 2]
+                    start = time.perf_counter()
                     top = measure("browser_snapshot")
                     assert "[s2 h2] Details" in top
-                    measure("browser_jump", snapshotId=top.splitlines()[0].split()[1], ref="s2")
-                    bottom = measure("browser_snapshot")
+                    bottom = measure("browser_jump", snapshotId=top.splitlines()[0].split()[1], ref="s2")
+                    if mode == "explicit":
+                        bottom = measure("browser_snapshot")
                     assert "Example" not in bottom and "Details" in bottom
-                    measure("browser_scroll", snapshotId=bottom.splitlines()[0].split()[1], pixels=-2000)
-                for tool, values in samples.items():
+                    back = measure("browser_scroll", snapshotId=bottom.splitlines()[0].split()[1], pixels=-2000)
+                    if mode == "explicit":
+                        back = measure("browser_snapshot")
+                    assert "Example" in back
+                    tasks[mode].append((time.perf_counter() - start) * 1000)
+                for tool, values in {**samples, **tasks}.items():
                     values.sort()
                     print(tool, len(values), "p50/p95 ms", round(values[len(values)//2-1],1),
                           round(values[len(values)*95//100-1],1))
             text = call("browser_snapshot")
             assert "[s2 h2] Details" in text
-            call("browser_jump",snapshotId=text.splitlines()[0].split()[1],ref="s2")
-            after = call("browser_snapshot")
+            after = call("browser_jump",snapshotId=text.splitlines()[0].split()[1],ref="s2")
+            assert after.startswith("snapshotId: ") and after.splitlines()[0] != text.splitlines()[0]
+            back = call("browser_scroll",snapshotId=after.splitlines()[0].split()[1],pixels=-2000)
+            assert "Example" in back and back.startswith("snapshotId: ")
             assert "Details" in after and "Example" not in after
-            print("Firefox snapshot, background grant and section jump passed")
+            scan=call("browser_find",snapshotId=back.splitlines()[0].split()[1],text="Details")
+            assert "[find found after" in scan and "Details" in scan, scan
+            feed = call("browser_jump", snapshotId=scan.splitlines()[0].split()[1], ref=next(line.split()[0][1:] for line in scan.splitlines() if line.endswith(" h2] Feed")))
+            assert "[scroll 0px /" in feed, feed
+            for pixels, label in [(2000,"Second clip"),(2000,"Third clip"),(-2000,"Second clip")]:
+                feed = call("browser_scroll", snapshotId=feed.splitlines()[0].split()[1], pixels=pixels)
+                assert label in feed and "[scroll 0px /" not in feed, feed
+            print("Firefox background feed forward and reverse scrolling passed")
+            print("Firefox snapshot, chained jump, scroll and bounded find passed")
         finally:
             stop(browser)
     finally:

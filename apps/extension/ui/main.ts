@@ -47,7 +47,7 @@ document.body.insertAdjacentHTML(
 <p id="expires" class="text-xs text-slate-600"></p>
 <div id="direct" hidden class="my-2">
 <div id="webMode" hidden>
-<p class="text-xs">Allow this agent to read signed-in pages, scroll, search and follow links in this tab until closed or released. Buttons and edits need review. Browser permission covers all HTTPS sites across tabs until removed.</p>
+<p class="text-xs">Allow this agent to read signed-in pages, scroll, search and follow links in this tab until closed or released. Across sites, the agent can also start a YouTube Short. Other buttons and edits need review. Browser permission covers all HTTPS sites across tabs until removed.</p>
 <button id="autonomous" class="mt-2">Browse across sites</button></div>
 <button id="startReading" class="secondary mt-2">Read this site only until tab closes</button>
 </div>

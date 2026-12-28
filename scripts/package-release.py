@@ -4,6 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 import os
+import re
 import subprocess
 
 if os.environ.get("NODUS_ORIGIN"):
@@ -28,17 +29,28 @@ def pack(name, root, files):
     checksums.append(f"{sha256(dest.read_bytes()).hexdigest()}  {dest.name}")
     print(dest)
 
+allowed_origins = {
+    b"https://*", b"https://www.google.com", b"https://google.com",
+    b"https://dev.wxt", b"https://www.youtube.com",
+}
+version = None
 for target in ("firefox", "chrome", "edge", "safari"):
     base = Path(f"apps/extension/.output/{target}-mv3")
     manifest = json.loads((base/"manifest.json").read_text())
+    if version and version != manifest["version"]:
+        raise ValueError("Browser builds disagree on version")
     version = manifest["version"]
     files = [p for p in base.rglob("*") if p.is_file()]
     if any(p.suffix not in {".png",".js",".html",".json",".css"} for p in files):
         raise ValueError("Unexpected file type in extension")
     if target=="firefox" and "wss:" in str(manifest):
         raise ValueError("Rebuild Firefox without hosted configuration")
-    if any(b"https://" in p.read_bytes().replace(b"https://*/*",b"").replace(b"https://www.google.com",b"").replace(b"https://google.com",b"").replace(b"https://dev.wxt",b"") for p in files if p.suffix==".js"):
-        raise ValueError("Check for unexpected embedded HTTPS origins")
+    for path in files:
+        if path.suffix != ".js":
+            continue
+        origins = set(re.findall(rb"""https://[^/"'\s`]*""", path.read_bytes()))
+        if origins - allowed_origins:
+            raise ValueError(f"Unexpected embedded HTTPS origin in {path}")
     pack(f"{version}-{target}" + ("-assets" if target=="safari" else ""),base,files)
 
 tracked = subprocess.check_output(["git","ls-files","-z"]).decode().split("\0")

@@ -4,7 +4,9 @@ import {
   actionResult,
   type BoxSignal,
   heartbeatMs,
+  observedResult,
   signalReply,
+  snapshotLimit,
   snapshotReply,
   snapshotTimeout,
   statusResponse,
@@ -44,6 +46,7 @@ export class Relay {
     socket: WebSocket;
     id: string;
     kind: "action" | "snapshot" | "box";
+    observe: boolean;
     finish: (text?: string) => void;
   };
   async request(signal: AbortSignal, action?: Action | BoxSignal) {
@@ -63,13 +66,17 @@ export class Relay {
     };
     const kind =
       typeof action === "string" ? "box" : action ? "action" : "snapshot";
-    this[slot] = { socket, id, finish, kind };
+    const observe =
+      typeof action === "object" &&
+      action.kind !== "fill" &&
+      action.kind !== "press";
+    this[slot] = { socket, id, finish, kind, observe };
     signal.addEventListener("abort", cancel, { once: true });
     socket.send(
       typeof action === "string"
         ? `box:${id}:${action}`
         : action
-          ? `action:${id}:${JSON.stringify({ ...action, resultVersion: 2 })}`
+          ? `action:${id}:${JSON.stringify({ ...action, resultVersion: 2, ...(observe ? { observe: true } : {}) })}`
           : `snapshot:${id}`,
     );
     return promise;
@@ -99,6 +106,17 @@ export class Relay {
       if (text === "ping") {
         timer.refresh();
         socket.send("pong");
+        return;
+      }
+      const observed = observedResult.exec(text);
+      if (observed) {
+        if (
+          this.review?.observe &&
+          this.review.socket === socket &&
+          this.review.id === observed[1] &&
+          observed[2].length <= snapshotLimit
+        )
+          this.review.finish(observed[2]);
         return;
       }
       const result = actionResult.exec(text);

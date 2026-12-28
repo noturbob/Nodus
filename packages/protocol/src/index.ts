@@ -12,8 +12,23 @@ export const snapshotTimeout = 45000;
 export const snapshotRequest = /^snapshot:([a-f0-9-]{36})$/;
 export const snapshotReply = /^snapshot:([a-f0-9-]{36}):([\s\S]{0,8000})$/;
 
-export type Action = { snapshotId: string } & (
+// Only a negotiated automatic action may include an observation.
+export const observedResult =
+  /^observed:([a-f0-9-]{36}):(snapshotId: \1\n[\s\S]{1,7951})$/;
+export const reviewKeys = [
+  "Enter",
+  "Escape",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+] as const;
+export type Action = { snapshotId: string; observe?: boolean } & (
   | { kind: "search"; query: string }
+  | { kind: "find"; text: string }
+  | { kind: "press"; ref: string; key: (typeof reviewKeys)[number] }
   | { kind: "jump"; ref: string }
   | { kind: "click"; ref: string }
   | { kind: "fill"; ref: string; value: string }
@@ -23,11 +38,11 @@ export type Action = { snapshotId: string } & (
 export const actionFrame = /^action:([a-f0-9-]{36}):(.{1,16000})$/;
 // A new relay opts in per request. Older workers ignore the extra JSON field.
 export const actionResult =
-  /^result:([a-f0-9-]{36}):(done|blocked|unknown|denied|stale|paused|handoff|completed|permission|unsupported)$/;
+  /^result:([a-f0-9-]{36}):(done|blocked|unknown|interrupted|denied|stale|paused|handoff|completed|permission|unsupported)$/;
 export function actionOutcome(text: string, version: unknown) {
   if (text === "done" || text === "unknown") return text;
   return version === 2 &&
-    /^(denied|stale|paused|handoff|completed|permission|unsupported)$/.test(
+    /^(interrupted|denied|stale|paused|handoff|completed|permission|unsupported)$/.test(
       text,
     )
     ? text
@@ -43,6 +58,18 @@ export function parseAction(json: string): Action | undefined {
       return;
     const ref = typeof a.ref === "string" && /^e[1-9]\d{0,3}$/.test(a.ref);
     switch (a.kind) {
+      case "find":
+        if (
+          typeof a.text === "string" &&
+          a.text.trim() &&
+          a.text.length <= 120 &&
+          !/\p{Cc}/u.test(a.text)
+        )
+          return a;
+        break;
+      case "press":
+        if (ref && reviewKeys.includes(a.key)) return a;
+        break;
       case "search":
         if (
           typeof a.query === "string" &&

@@ -6,7 +6,7 @@ Ask the agent to call `browser_status` first. When it returns `boxed`, call `box
 
 | Symptom                              | What to do                                                                                                                                                                                            |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nodus is missing or shows zero tools | Check that the registered checkout still exists. Fully quit and restart the configured CLI. In Codex, check `/mcp`. Read-only setup has five tools and actions setup has eleven.                      |
+| Nodus is missing or shows zero tools | Check that the registered checkout still exists. Fully quit and restart the configured CLI. In Codex, check `/mcp`. Read-only setup has five tools and actions setup has thirteen.                    |
 | MCP is connected but `offline`       | The CLI can start without a browser. Load the extension, open Nodus and click **Connect**. For remembered mode confirm that the extension has the matching key. Allow up to 30 seconds for reconnect. |
 | `port_busy` or “relay port is busy”  | Close the previous Nodus CLI session or standalone server. Remembered mode retries every two seconds. Restart a temporary launcher after the port is free.                                            |
 | `multiple`                           | Disconnect extra browser profiles or duplicate extension installs. Keep one connected extension.                                                                                                      |
